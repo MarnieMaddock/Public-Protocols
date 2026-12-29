@@ -1,0 +1,62 @@
+project:
+  type: website
+  output-dir: docs
+
+website:
+  title: "Protocols and Analysis"
+  search: true
+
+  navbar:
+    left:
+      - text: "Home"
+        href: index.qmd
+
+      - text: "Lab Work"
+        menu:
+          - text: "Lab Protocols"
+            href: lab-work/index.qmd
+
+      - text: "Analysis"
+        menu:
+          - text: "IsoformSwitchAnalyzeR Part 1"
+            href: analysis/isoformswitch-part1.qmd
+          - text: "IsoformSwitchAnalyzeR Part 2"
+            href: analysis/isoformswitch-part2.qmd
+
+      - text: "FIJI Macros"
+        menu:
+          - text: "FIJI Macro Tutorial"
+            href: https://github.com/MarnieMaddock/FIJI-macro-tutorial
+          - text: "Double-Positive Nuclei With Checks"
+            href: https://github.com/MarnieMaddock/Double-Positive-Nuclei-With-Checks
+          - text: "LIF to TIFF"
+            href: https://github.com/MarnieMaddock/Lif-to-Tif
+          - text: "Image Filename Randomiser"
+            href: https://github.com/MarnieMaddock/Image-Filename-Randomiser
+
+      - text: "Software"
+        menu:
+          - text: "MitoClassify"
+            href: software/mitoclassify.qmd
+          - text: "ProntoPCR"
+            href: https://marniemaddock.github.io/ProntoPCR/
+          - text: "FRDA Transcriptomic Atlas"
+            href: https://marniemaddock.github.io/FRDATranscriptomicAtlas/
+
+    right:
+      - icon: github
+        href: https://github.com/MarnieMaddock/Public-Protocols
+
+  repo-url: https://github.com/MarnieMaddock/Public-Protocols
+  repo-actions: [source, issue]
+
+format:
+  html:
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    code-copy: true
+    code-overflow: scroll
+
+execute:
+  enabled: false
