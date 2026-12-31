@@ -20,7 +20,7 @@ MitoClassify enables researchers to apply these classifiers to their own mitocho
 
 [{{< fa brands github >}} Part 1 - FIJI Analysis](https://github.com/MarnieMaddock/MitochondrialMorphology){.software-button}
 
-[{{< fa arrow-up-right-from-square >}} Part 2 - Launch Application](APPLICATION_URL){.software-button .software-button-primary}
+[{{< fa arrow-up-right-from-square >}} Part 2 - Launch Application](https://marniem-mitoclassify.share.connect.posit.cloud/){.software-button .software-button-primary}
 
 [{{< fa book-open >}} User Handbook](HANDBOOK_URL){.software-button}
 
@@ -74,7 +74,7 @@ The classifiers were developed using specific cell types and imaging conditions.
 
 ## Availability
 
-The associated image analysis macros, R scripts and trained classifiers are available through [GitHub](https://github.com/MarnieMaddock/MitochondrialMorphology).
+The associated image analysis macros, R scripts and trained classifiers are available through [GitHub1](https://github.com/MarnieMaddock/MitochondrialMorphology) [GitHub2](https://github.com/MarnieMaddock/MitoClassify)
 
 ## Publication and Citation
 
