@@ -1,0 +1,136 @@
+---
+title: "Immunocytochemistry - Inverted Parafilm Method"
+format: html
+---
+
+
+## Objective
+
+Immunocytochemistry (ICC) is a technique used to visualize the presence and location of proteins in cells using specific antibodies. This protocol outlines the steps for performing ICC on cultured cells. This is an inverted parafilm method.
+
+## 🧪 Reagents
+
+| Reagent            | Supplier       | Cat Num      | Extra Info                 |
+|--------------------|----------------|--------------|----------------------------|
+| 13 mm glass coverslips ||  | Sterile, autoclave prior to use    |
+| 4% paraformaldehyde (PFA) | |   | 20% stock   |
+| PBS (Phosphate Buffered Saline) | | | 1X solution, sterile |
+| Triton X-100 | | | 0.05% - 0.3% solution in PBS |
+| Normal Donkey Serum | | | 10% solution in PBS, sterile |
+| Primary Antibody | | | Diluted in 10% donkey serum in PBS |
+| Secondary Antibody | | | Diluted in 10% donkey serum in PBS |
+| DAPI (4',6-diamidino-2-phenylindole) | | | Optional, for nuclear staining |
+| Mounting Media | | | For long-term storage of slides |
+| Slides | | |  |
+
+
+
+
+
+## 🔧 Equipment
+
+| Equipment            | Model              | Location      | Notes                  |
+|----------------------|--------------------|---------------|------------------------|
+| BSC (Biological Safety Cabinet) | | | For handling hazardous materials |
+| Fume Hood            | | | For handling hazardous materials |
+| Icebox               | | | For thawing reagents |
+| Petri Dish           | | | For antibody incubation |
+| 24 Well Plate        | | | For cell culture and antibody incubation |
+| Tweezers             | | | For handling coverslips |
+| Needle               | | | For handling coverslips |
+
+
+
+## Method
+
+### Cell Culture
+
+1. Culture cells on 13 mm glass coverslips for the desired amount of time.
+   - Use a 24 well plate with one coverslip per well.
+   - Ensure cells are at the desired confluency before proceeding to fixation.
+
+### Fixation
+
+1. Aspirate spent media from cells and carefully rinse in PBS (Phosphate Buffered Saline) 2 times at room temperature (RT).
+2. Fix cells in prewarmed 4% paraformaldehyde (PFA) solution (300 µL per well/24 well plate) for 20 minutes at RT.
+3. Remove PFA and discard in a separate container (not in bleach or down the sink). It must be disposed of as hazardous waste.
+
+::: {.callout-note}
+Fixing can be performed in a BSC cabinet or in a fume hood. PFA is a hazardous chemical, so ensure proper PPE is worn (gloves, lab coat, goggles). I prefer to do it in a BSC to avoid contamination from mould. This way the coverslips can stay fixed for longer periods of time before proceeding to ICC.
+:::
+
+4. Add PBS (500 µL per well) to the fixed cells twice to wash out excess PFA. Discard this into the same hazardous waste container as the PFA.
+5. Add 500 µL of PBS to each well (to ensure cells do not dry out) and store the coverslips in the fridge at 4 degrees before proceeding to ICC.
+
+::: {.callout-note}
+I prefer to stain them immediately after fixation, or 1-2 days after fixing. But, if you need to store them, you can keep them in PBS at 4 degrees for up to 5 weeks if mould doesn't start to grow. Make sure to cover the plate with parafilm to avoid contamination.
+:::
+
+### Immunocytochemistry (ICC) Inverted Parafilm Method
+
+0. Get an icebox and place an aliquot of normal donkey serum in the icebox to thaw. This will be used for blocking and diluting antibodies. It can take a while to thaw on ice.
+
+::: {.callout-note}
+At this stage I also check there are no mould spores on the coverslips. If there are, I discard the coverslips. I also plan my antibody dilutions and check that there is enough antibodies to complete the experiment.
+:::
+
+1. Remove PBS and permeabilise cells with 0.05% - 0.3% Triton X-100 in PBS for 10 minutes at RT (500 µL per well). This step is crucial for allowing antibodies to penetrate the cell membrane. 
+
+::: {.callout-note}
+If you have neurons, all of these wash steps have to be especially gentle, as they will peel off the coverslips easily. I use a 1000 µL pipette tip to remove the media and wash buffer, and I do not touch the coverslip with the tip. Just let the liquid run down the side of the well.
+:::
+
+::: {.callout-note}
+I do 0.1 % Triton for neurons and 0.3 % Triton for neural crest cells, hPSCs.
+:::
+
+2. Block with blocking buffer (10% donkey serum in PBS) for 60- 120 min at RT (500µL). 60 min has worked fine. This step reduces non-specific binding of antibodies to the cells.
+
+::: {.callout-note}
+500 uL x number of coverslips = total volume.
+
+E.g. 500 uL x 6 coverslips = 3 mL total volume. To make a 10% donkey serum solution:
+= 300 uL donkey serum + 2700 uL PBS.
+:::
+
+3. Incubate with primary antibody (prepared in 10% blocking buffer) overnight at 4 degrees. 
+  a. Place parafilm in a petri dish (or 4 tray dish, label thoroughly so you know what cell line + antibodies it is), drop 90 - 100 µl of primary antibodies onto the film, remove the coverslip from the well (can leave
+liquid in wells) gently and invert onto the drop so the cells are face down in the antibody solution. (use needle/tweezers).
+  b. The petri dish can be divided in 4 quadrants with 4 coverslips per dish. 
+  c. Cover the dish in foil and store in the fridge without disturbing overnight. 
+
+4. The next day, prepare a 10 % donkey solution in PBS with the desired secondary antibodies, prior to recovering coverslips. ALso prepare another petri dish with parafilm similar to the previous day.
+5. Label a clean 24 well plate with the cell line + antibody combo for each of the coverslips. Recover the coverslips intothe labelled position in the 24 well plate so the cells are facing up.
+6. Wash three times in wash buffer (0.1% triton X-100 in PBS) (500µl). Make sure the coverslip is the right way so the cells are face up. 
+7. Incubate in secondary antibody + DAPI (prepared in blocking buffer for 1-2hr at RT). Same method as primary however cover the petri dish in foil to avoid light.
+8. During the incubation, label slides in pencil, name, exp code, date, cell type, Ab/2o Ab used. I can fit 2 - 3 coverslips per slide.
+9. Label more wells of the same 24 well pate to recover the coverslips in the same way as before. Ensure the coverslips are facing up.
+10. Wash 2x in wash buffer, 1x in PBS.
+11. Mount on coverslips with one drop of mounting media and invert coverslip (take out
+coverslip and dry it using kimwipe (on edge of CS). Allow to dry and use nail polish on the slides to hold into place. Avoid light. Room temp overnight, cover slide box in
+alfoil.
+
+### Example Experiment Plan:
+
+Calculations and info needed to determine Abs used. (Ab expensive so try and use as
+little as possible that the dilutions will allow) 9 slides used e.g:
+E.g. Primary antibodies
+
+Stain 1:
+
+- Anti-ChAT (mouse monoclonal)< supplier/cat #> - 1:100 (so 3uL in 300uL)
+- Anti-TH (rabbit monoclonal)< supplier/cat #> - 1:100 (so 3uL in 300uL)
+
+Stain 2:
+
+- Anti- GAD67 (mouse monoclonal) - 1:500 (1 uL for 500uL)
+- Anti-peripherin (Rabbit polyclonal) - 1:500 (1 uL for 500uL)
+
+Stain 3:
+
+- Anti-bTub (mouse monoclonal) - 1:500 (so 1uL for 500uL)
+- Anti-GATA3 (rabbit monoclonal) - 1:250 (so 2uL for 500uL)
+So in total 300 + 500 +500 = 1,300 1.3mL total, need 130uL NDS.
+
+E.g. Secondary AB
+1:500 = 2uL in 1mL

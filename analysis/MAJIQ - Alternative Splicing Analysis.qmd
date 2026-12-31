@@ -1,0 +1,494 @@
+---
+title: "MAJIQ and VOILA: Alternative Splicing Analysis"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-copy: true
+    number-sections: true
+execute:
+  eval: false
+---
+
+# Overview
+
+MAJIQ (Modeling Alternative Junction Inclusion Quantification) identifies and quantifies local splicing variations (LSVs) from aligned RNA-seq reads. VOILA provides tools for exporting, classifying and visualising these variations.
+
+- **Splice graph:** Representation of exons and splice junctions within a gene, incorporating annotated and supported unannotated junctions.
+- **LSV:** A local set of alternative connections involving a reference exon.
+- **PSI (percent spliced in):** Relative utilisation of a junction within an LSV, expressed on a scale of 0 to 1.
+- **ΔPSI:** Difference in PSI between experimental groups. For downstream FA analysis, orient this as FA minus IC after verifying the exported group convention.
+- **De novo junction:** Junction absent from the supplied reference annotation. This does not necessarily indicate cryptic or aberrant splicing.
+
+This protocol documents the 24MM23 RNA-seq workflow for five FA versus isogenic control comparisons. The downstream significance criterion is P(|ΔPSI| > 0.20) ≥ 0.95. This is a posterior probability criterion, not a frequentist p-value or FDR.
+
+| Comparison | FA group | IC group | Output suffix |
+|---|---|---|---|
+| FA1 NCC | FA1NCC | FA1icNCC | FA1NCC |
+| FA2 NCC | FA2NCC | FA2icNCC | FA2NCC |
+| FA1 SN | FA1N | FA1icN | FA1SN |
+| FA2 SN | FA2N | FA2icN | FA2SN |
+| FA2 LMN | FA2NIL | FA2icNIL | LMN |
+
+Commands below are run in Ubuntu, not the R console. Code is displayed without execution when rendering this Quarto document.
+
+## Install Ubuntu using Windows Subsystem for Linux (WSL2)
+
+Windows Subsystem for Linux (WSL2) allows Linux applications and command-line tools to run directly within Windows. Ubuntu is the Linux distribution used for this MAJIQ analysis.
+
+### Option 1: Install Ubuntu using Windows PowerShell (recommended)
+
+1. Open the Windows Start menu.
+2. Search for Windows PowerShell.
+3. Right-click Windows PowerShell and select **Run as administrator**.
+4. Enter the following command:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+5. Wait for the installation to complete.
+6. Restart the computer if prompted.
+7. Open the Windows Start menu and search for Ubuntu.
+8. Launch Ubuntu.
+9. Create a Linux username and password when prompted.
+
+The Linux username and password do not need to match your Windows credentials. When entering your password in the Linux terminal, no characters will appear on the screen. This is normal.
+
+### Option 2: Install Ubuntu through the Microsoft Store
+
+If WSL is already enabled:
+
+1. Open the Microsoft Store.
+2. Search for **Ubuntu 24.04 LTS**.
+3. Select the application published by Canonical Group Limited.
+4. Click Install.
+5. Launch Ubuntu from the Windows Start menu.
+6. Create a Linux username and password.
+
+Ubuntu 24.04 LTS is recommended for this protocol because it includes Python 3.12.
+
+Official resources:
+
+- [Microsoft WSL installation instructions](https://learn.microsoft.com/en-us/windows/wsl/install)
+- [Ubuntu for WSL](https://ubuntu.com/desktop/wsl)
+
+### Verify the WSL installation
+
+In Windows PowerShell, run:
+
+```powershell
+wsl --list --verbose
+```
+
+The output should indicate that Ubuntu is installed and is using WSL version 2.
+
+### Verify the Ubuntu installation
+
+Open the Ubuntu terminal and run:
+
+```bash
+cat /etc/os-release
+python3 --version
+```
+
+Update the Ubuntu package index and installed packages:
+
+```bash
+sudo apt update
+sudo apt upgrade -y
+```
+
+### Access Windows files from Ubuntu
+
+Windows drives are automatically mounted within the Linux environment.
+
+| Windows location | Ubuntu location |
+|---|---|
+| C:\ | /mnt/c/ |
+| D:\ | /mnt/d/ |
+| C:\Users\marni | /mnt/c/Users/marni/ |
+| Linux home directory | ~/ |
+
+For computational analyses such as MAJIQ, it is preferable to copy input files into the Linux filesystem rather than performing the analysis directly within the mounted Windows filesystem.
+
+### Open Ubuntu in future sessions
+
+Ubuntu can be opened directly from the Windows Start menu. Alternatively, enter the following command in Windows PowerShell:
+
+```powershell
+wsl -d Ubuntu
+```
+
+# Install MAJIQ
+
+## Ubuntu and system dependencies
+
+On Windows, use an existing Ubuntu installation under WSL. If Ubuntu is not installed, run `wsl --install -d Ubuntu` in administrator PowerShell and restart if required.
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv python3-pip git build-essential \
+  zlib1g-dev libhts-dev gfortran pkg-config libbz2-dev libzstd-dev \
+  samtools wget rsync
+mkdir -p ~/MAJIQ_project/bam
+cd ~/MAJIQ_project
+```
+
+## Academic licence and Python environment
+
+Request academic access from [MAJIQ](https://majiq.biociphers.org/app_download/). Place the supplied licence in the project directory as `majiq_license_academic_official.lic`. Do not distribute the licence with the protocol.
+
+The original installation used Python 3.12.3 rather than the system Python 3.13.7. Ensure Python 3.12 and its venv support are installed before proceeding.
+
+```bash
+python3.12 --version
+python3.12 -m venv majiq_env_py312
+source ~/MAJIQ_project/majiq_env_py312/bin/activate
+hash -r
+python -m ensurepip --upgrade
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install git+https://bitbucket.org/biociphers/majiq_academic.git
+```
+
+Use the installation instructions supplied with the academic licence if access or the repository has changed. Installing from an unpinned Git repository may retrieve a different version from the original analysis.
+
+## Verify installation
+
+```bash
+python --version
+which python
+which majiq
+which voila
+majiq --help
+voila --help
+samtools --version
+python -m pip freeze > software_versions.txt
+```
+
+The previously recorded MAJIQ version was v3.0.19.dev1; confirm against the original environment. The original samtools output was 1.19.2 (HTSlib 1.19). MAJIQ v3 commands and file formats differ from v2; do not substitute v2 instructions without checking compatibility.
+
+# Prepare the project
+
+## Download reference annotation
+
+Use the same genome assembly and annotation release as the RNA-seq alignment workflow. Foe human GRCh38, the original analysis used Ensembl release 113. The GFF3 file is compressed; MAJIQ requires the uncompressed version.
+
+```bash
+cd ~/MAJIQ_project
+wget https://ftp.ensembl.org/pub/release-113/gff3/homo_sapiens/Homo_sapiens.GRCh38.113.gff3.gz
+gunzip -k Homo_sapiens.GRCh38.113.gff3.gz
+```
+
+The build command below requires the uncompressed GFF3. Confirm that BAM chromosome names and annotation sequence identifiers are compatible.
+
+## Copy aligned BAM files and indices
+
+Set the source path to the existing STAR alignment output. The original analysis used coordinate-sorted, duplicate-marked BAMs and their indices.
+
+```bash
+SOURCE="/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/FArun"
+rsync -av --progress \
+  --include='*/' \
+  --include='*.bam' \
+  --include='*.bam.bai' \
+  --exclude='*' \
+  "/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/FArun/" \
+  ~/MAJIQ_project/bam/
+```
+
+To omit folders already copied, add explicit `--exclude` rules before the inclusion rules. Do not exclude folders containing samples required for the intended comparison. e.g.
+
+```bash
+rsync -avm --progress \
+  --exclude='/LMNs/***' \
+  --exclude='/NCCs/***' \
+  --exclude='/NCCs_round2/***' \
+  --exclude='/SNs/***' \
+  --include='*/' \
+  --include='*.bam' \
+  --include='*.bam.bai' \
+  --exclude='*' \
+  "/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/FArun/" \
+  ~/MAJIQ_project/bam/
+```
+
+```bash
+find ~/MAJIQ_project/bam -type f -name '*.bam' | sort
+find ~/MAJIQ_project/bam -type f -name '*.bam.bai' | sort
+```
+
+## Check BAM integrity
+
+```bash
+find ~/MAJIQ_project/bam -type f -name '*.bam' -print0 | \
+  xargs -0 -r samtools quickcheck -v
+```
+
+No output normally indicates that quickcheck detected no problems. This is a basic header/end-of-file check, not a comprehensive validation of alignment contents or index integrity.
+
+# Configure experiments
+
+Create one tab-separated experiment file per comparison. Required columns in the original workflow were `path`, `group` and `strandness`. Use absolute BAM paths and `REVERSE` for the reverse-stranded libraries used here. E.g.
+
+```bash
+nano experiments_LMN.tsv
+```
+
+Example from the original initial LMN configuration (literal tabs between columns):
+
+```text
+path	group	strandness
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP3.markdup.sorted.bam	FA2NIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP4.markdup.sorted.bam	FA2NIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP5.markdup.sorted.bam	FA2NIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP6.markdup.sorted.bam	FA2NIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP3.markdup.sorted.bam	FA2icNIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP4.markdup.sorted.bam	FA2icNIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP5.markdup.sorted.bam	FA2icNIL	REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP6.markdup.sorted.bam	FA2icNIL	REVERSE
+```
+
+Save using Ctrl+O, Enter, Ctrl+X. Prepare `experiments_FA1NCC.tsv`, `experiments_FA2NCC.tsv`, `experiments_FA1SN.tsv` and `experiments_FA2SN.tsv` analogously using the actual final sample lists.
+
+```bash
+awk -F '\t' 'NR>1 {n[$2]++} END {for(g in n) print g,n[g]}' experiments_LMN.tsv
+while IFS=$'\t' read -r bam group strand; do
+  [[ "$bam" == path ]] && continue
+  [[ -r "$bam" && -r "$bam.bai" ]] || echo "Missing BAM or index: $bam"
+done < experiments_LMN.tsv
+```
+
+# Run MAJIQ
+
+## Build splice graphs
+
+This command runs the splice graph construction step of the MAJIQ pipeline. It takes aligned RNA-seq data (via your TSV file) and builds a model of all splice junctions and local splicing variations (LSVs) for downstream PSI and ΔPSI analysis. PSI = Percent Spliced In. It answers: For a given alternative splicing event, how often is a specific splice choice used?
+
+```bash
+cd ~/MAJIQ_project
+source majiq_env_py312/bin/activate
+majiq build \
+  --license majiq_license_academic_official.lic \
+  --nthreads 6 --strandness REVERSE \
+  Homo_sapiens.GRCh38.113.gff3 experiments_LMN.tsv build_LMN
+```
+
+| Parameter | Purpose |
+|---|---|
+| `--license` | Academic licence file |
+| `--nthreads 6` | Six worker threads |
+| `--strandness REVERSE` | Reverse-stranded RNA-seq libraries |
+| GFF3 | Reference gene annotation |
+| TSV | Sample manifest |
+| `build_LMN` | Output directory |
+
+Expected outputs include `splicegraph.zarr` and sample-specific `.sj` files. Inspect the build log and confirm all intended samples are represented. Other build thresholds were not explicitly specified in the supplied commands; retain the version-specific defaults unless original logs establish otherwise.
+
+## Calculate PSI coverage
+
+```bash
+majiq psi-coverage build_LMN/splicegraph.zarr psi_coverage_LMN build_LMN/*.sj
+```
+
+This command runs the PSI quantification stage of MAJIQ. It takes the splice graph you already built and computes junction-level read coverage, which is then used to estimate PSI (Percent Spliced In).
+
+## Estimate PSI
+
+This command is the step where MAJIQ actually estimates PSI values from the coverage data you generated earlier.
+
+```bash
+majiq psi psi_coverage_LMN
+```
+
+## Calculate differential PSI
+
+This command compares PSI between two groups of samples and identifies splicing events that differ between them. It is the step where MAJIQ goes from: “what is the PSI in each sample?" to “which splice events change between FA2NIL and FA2icNIL?” The original workflow selected FA as group 1 and IC as group 2 using explicit sample prefixes. The following reusable adaptation obtains those prefixes from the final manifest instead of hard-coding replicate numbers.
+
+```bash
+mapfile -t FA_PREFIXES < <(awk -F '\t' '$2=="FA2NIL" {sub(/^.*\//,"",$1); sub(/\.bam$/,"",$1); print $1}' experiments_LMN.tsv)
+mapfile -t IC_PREFIXES < <(awk -F '\t' '$2=="FA2icNIL" {sub(/^.*\//,"",$1); sub(/\.bam$/,"",$1); print $1}' experiments_LMN.tsv)
+printf '%s\n' "${FA_PREFIXES[@]}" "${IC_PREFIXES[@]}"
+majiq deltapsi \
+  -psi1 psi_coverage_LMN -psi2 psi_coverage_LMN \
+  -n FA2NIL FA2icNIL \
+  --select-grp1-prefixes "${FA_PREFIXES[@]}" \
+  --select-grp2-prefixes "${IC_PREFIXES[@]}" \
+  --allow-prefix-overlap --output-voila deltapsi_LMN.zarr
+```
+
+Old version for reference:
+
+```
+majiq deltapsi \
+  -psi1 psi_coverage_LMN \
+  -psi2 psi_coverage_LMN \
+  -n FA2NIL FA2icNIL \
+  --select-grp1-prefixes FA2NIL_REP3.markdup.sorted FA2NIL_REP4.markdup.sorted FA2NIL_REP5.markdup.sorted FA2NIL_REP6.markdup.sorted \
+  --select-grp2-prefixes FA2icNIL_REP3.markdup.sorted FA2icNIL_REP4.markdup.sorted FA2icNIL_REP5.markdup.sorted FA2icNIL_REP6.markdup.sorted \
+  --allow-prefix-overlap \
+  --output-voila deltapsi_LMN.zarr
+  ```
+  
+Verify that both prefix arrays are nonempty and correspond exactly to the intended samples before running. `--allow-prefix-overlap` was used in the original commands; inspect actual selected samples to ensure no unintended group overlap.
+
+# Export differential splicing results
+
+```bash
+voila tsv -f deltapsi_LMN.tsv \
+  --show-per-sample-psi --show-read-counts \
+  build_LMN/splicegraph.zarr deltapsi_LMN.zarr
+head deltapsi_LMN.tsv
+```
+
+The TSV is the input for downstream R analysis. Inspect the actual column names, group PSI values, junction coordinates, probability fields and de novo flags. Junction-specific fields may contain multiple values per LSV and must remain aligned when expanded into individual records.
+
+# Classify alternative splicing events
+
+ module.This block is generating splice graph coverage files (.sgc) for each sample, which are specifically required for VOILA module analysis (i.e. voila modulize).
+ 
+## Generate splice graph coverage files
+
+```bash
+for prefix in "${FA_PREFIXES[@]}" "${IC_PREFIXES[@]}"; do
+  majiq-v3 sg-coverage build_LMN/splicegraph.zarr \
+    "${prefix%.markdup.sorted}.sgc" "build_LMN/${prefix}.sj" -j 6 --overwrite
+done
+```
+
+The original workflow used `majiq-v3 sg-coverage`. Check that this executable is available in the installed environment. The `--overwrite` flag replaces existing coverage output.
+
+
+Old version for reference:
+
+```
+cd ~/MAJIQ_project
+
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP3.sgc build_LMN/FA2NIL_REP3.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP4.sgc build_LMN/FA2NIL_REP4.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP5.sgc build_LMN/FA2NIL_REP5.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP6.sgc build_LMN/FA2NIL_REP6.markdup.sorted.sj -j 6 --overwrite
+
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP3.sgc build_LMN/FA2icNIL_REP3.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP4.sgc build_LMN/FA2icNIL_REP4.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP5.sgc build_LMN/FA2icNIL_REP5.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP6.sgc build_LMN/FA2icNIL_REP6.markdup.sorted.sj -j 6 --overwrite
+```
+
+## Run VOILA modulizer
+
+This runs the module detection step in MAJIQ. It goes beyond single ΔPSI events and asks: “Are multiple splicing changes in this gene coordinated and part of the same regulatory unit (module)?”
+
+```bash
+SGC_FILES=()
+for prefix in "${FA_PREFIXES[@]}" "${IC_PREFIXES[@]}"; do
+  SGC_FILES+=("${prefix%.markdup.sorted}.sgc")
+done
+voila modulize -d modules_LMN build_LMN/splicegraph.zarr \
+  deltapsi_LMN.zarr "${SGC_FILES[@]}"
+```
+
+Old version for reference:
+
+```
+voila modulize \
+  -d modules_LMN \
+  build_LMN/splicegraph.zarr \
+  deltapsi_LMN.zarr \
+  FA2NIL_REP3.sgc \
+  FA2NIL_REP4.sgc \
+  FA2NIL_REP5.sgc \
+  FA2NIL_REP6.sgc \
+  FA2icNIL_REP3.sgc \
+  FA2icNIL_REP4.sgc \
+  FA2icNIL_REP5.sgc \
+  FA2icNIL_REP6.sgc
+```
+
+VOILA groups local splice graph structures into modules and classifies alternative splicing events, including cassette exons, alternative splice sites, alternative first/last exons and alternative intron events. A module does not itself establish coordinated biological regulation. In the downstream thesis analysis, events were retained if at least one constituent junction met the differential splicing probability threshold, rather than relying exclusively on the native event-changing flag. Alternative intron events should not automatically be interpreted as intron retention.
+
+# Visualise splice graphs
+
+```bash
+voila view build_LMN/splicegraph.zarr deltapsi_LMN.zarr \
+  "${SGC_FILES[@]}" --port 5000
+```
+
+Open the local URL reported by VOILA in a browser. Use different ports (e.g. 5001) for simultaneous sessions. Inspect gene-level graphs, junction utilisation and read coverage. Stop the server with Ctrl+C.
+
+# Repeat for remaining comparisons
+
+Repeat the build, PSI coverage, PSI, ΔPSI, TSV export and module steps for each comparison using the corresponding manifest, group names and output suffix from the overview table. Use separate build and output directories. The LMN commands above illustrate the complete workflow; the original final manifests for the other comparisons were not supplied here.
+
+# Output files and transfer
+
+| Output | Purpose |
+|---|---|
+| `build_LMN/splicegraph.zarr` | Splice graph |
+| `build_LMN/*.sj` | Sample junction data |
+| `psi_coverage_LMN/` | PSI coverage and quantification workspace |
+| `deltapsi_LMN.zarr` | Differential splicing results for VOILA |
+| `deltapsi_LMN.tsv` | Tabular output for R |
+| `*.sgc` | Sample splice graph coverage |
+| `modules_LMN/` | VOILA event and module classification |
+
+Copy rather than move outputs so the Linux analysis remains intact:
+
+```bash
+DEST="/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/MAJIQ"
+mkdir -p "$DEST"
+cp deltapsi_LMN.tsv "$DEST/"
+rsync -av modules_LMN/ "$DEST/modules_LMN/"
+```
+
+Retain original splice graphs, Zarr results, coverage files, manifests and logs for reproducibility and later VOILA inspection.
+
+Can move to OneDrive e.g.
+
+```bash
+mv deltapsi_LMN.tsv /mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/MAJIQ
+mv deltapsi_FA2NCC.tsv /mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/MAJIQ
+```
+
+# Troubleshooting
+
+## Command not found or incompatible Python
+
+```bash
+source ~/MAJIQ_project/majiq_env_py312/bin/activate
+which python
+which majiq
+which majiq-v3
+which voila
+python --version
+```
+
+Check the virtual environment and installed version. Consult the academic installation instructions if the executable names differ.
+
+## Missing samples or incorrect groups
+
+Inspect the manifest, BAM indices, build logs and `.sj` filenames. Verify exact sample prefixes before ΔPSI and module analysis. Rebuild if the original graph was constructed with an incorrect sample set.
+
+## Annotation or chromosome mismatch
+
+```bash
+samtools view -H /path/to/sample.bam | grep '^@SQ' | head
+ grep -v '^#' Homo_sapiens.GRCh38.113.gff3 | cut -f1 | head
+```
+
+Replace the BAM placeholder with a real path. Verify assembly and sequence naming before attempting coordinate conversions.
+
+## VOILA cannot open results
+
+Check that the splice graph, ΔPSI Zarr and coverage files belong to the same comparison and compatible software version. Confirm the requested port is not already occupied.
+
+# Reproducibility checklist
+
+Record the final MAJIQ/VOILA version and Git revision if available, Python version, reference assembly and release, STAR alignment provenance, strandedness, exact sample manifests, build and quantification parameters, selected group prefixes, output logs, and downstream significance thresholds. Retain the original configuration and record any changes made when rerunning the protocol.
+
+# References
+
+- [MAJIQ academic download](https://majiq.biociphers.org/app_download/)
+- [Ensembl release 113 human GFF3](https://ftp.ensembl.org/pub/release-113/gff3/homo_sapiens/)
+- Vaquero-Garcia et al. (2016). A new view of transcriptome complexity and regulation through the lens of local splicing variations. *eLife*.
+- Vaquero-Garcia et al. (2023). RNA splicing analysis using heterogeneous and large RNA-seq datasets. *Nature Communications*.

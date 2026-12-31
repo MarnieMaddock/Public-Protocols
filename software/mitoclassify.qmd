@@ -1,0 +1,85 @@
+---
+title: "MitoClassify"
+subtitle: "Automated mitochondrial morphology classification using supervised machine learning"
+toc: false
+page-layout: full
+editor: source
+---
+
+::: {.software-intro}
+
+MitoClassify is an interactive R Shiny application for automated classification of individual mitochondrial morphologies using quantitative image analysis and supervised machine learning.
+
+The application implements cell type-specific support vector machine (SVM) classifiers developed using manually annotated ground-truth datasets from human dermal fibroblasts (HDFs) and human embryonic stem cell-derived sensory neurons (SNs).
+
+MitoClassify enables researchers to apply these classifiers to their own mitochondrial morphology datasets without requiring programming expertise or independent model training.
+
+:::
+
+::: {.software-links}
+
+[{{< fa brands github >}} Part 1 - FIJI Analysis](https://github.com/MarnieMaddock/MitochondrialMorphology){.software-button}
+
+[{{< fa arrow-up-right-from-square >}} Part 2 - Launch Application](APPLICATION_URL){.software-button .software-button-primary}
+
+[{{< fa book-open >}} User Handbook](HANDBOOK_URL){.software-button}
+
+:::
+
+## Key Features
+
+- Automated classification of individual mitochondrial morphologies.
+- Integration of geometric and skeleton-based morphological features.
+- Pre-trained support vector machine classifiers.
+- Cell type-specific models for fibroblasts and sensory neurons.
+- Automated preparation and validation of input data.
+- Applicability checks for new datasets.
+- Classification without programming expertise or independent model training.
+- Export of classified mitochondrial morphology datasets for downstream analysis.
+
+## Analysis Workflow
+
+1. Acquire fluorescence microscopy images of mitochondria.
+2. Segment individual mitochondrial objects using Fiji/ImageJ.
+3. Extract geometric and skeleton-based morphological features using the associated Fiji macros.
+4. Upload the resulting measurement files to MitoClassify.
+5. Select the appropriate cell type-specific classifier.
+6. Perform automated mitochondrial morphology classification.
+7. Export classified datasets for downstream statistical analysis and visualisation.
+
+## Supported Morphology Classes
+
+Separate classifiers were developed to account for differences in mitochondrial morphology between fibroblasts and sensory neurons.
+
+| Human dermal fibroblasts | Sensory neurons |
+|--------------------------|-----------------|
+| Punctate | Punctate |
+| Swollen | Swollen |
+| Rod | Short rod |
+| Network | Long rod |
+
+Morphology classes were informed by unsupervised analysis of quantitative morphological features and manually annotated ground-truth datasets.
+
+## Model Development and Validation
+
+The classifiers were developed using quantitative morphological measurements from control mitochondria and mitochondria exposed to carbonyl cyanide m-chlorophenyl hydrazone (CCCP) or metformin.
+
+Multiple supervised machine learning algorithms were evaluated using repeated stratified training and testing partitions. Support vector machine classifiers achieved the highest overall classification performance and were incorporated into MitoClassify.
+
+## Input Data and Applicability
+
+MitoClassify requires mitochondrial morphological measurements extracted using the accompanying Fiji/ImageJ image analysis workflow.
+
+The classifiers were developed using specific cell types and imaging conditions. Application to other cell types, substantially different imaging conditions or mitochondrial populations not represented in the training datasets may require additional validation or classifier retraining.
+
+## Availability
+
+The associated image analysis macros, R scripts and trained classifiers are available through [GitHub](https://github.com/MarnieMaddock/MitochondrialMorphology).
+
+## Publication and Citation
+
+Citation information for the associated manuscript and software will be provided upon publication and archival release.
+
+## Developer
+
+Marnie L. Maddock

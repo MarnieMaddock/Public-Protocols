@@ -4,50 +4,76 @@ project:
 
 website:
   title: "Protocols and Analysis"
+  site-url: https://marniemaddock.github.io/Public-Protocols/
+  repo-url: https://github.com/MarnieMaddock/Public-Protocols
   search: true
 
   navbar:
     left:
-      - text: "Home"
-        href: index.qmd
-
       - text: "Lab Work"
         menu:
-          - text: "Lab Protocols"
-            href: lab-work/index.qmd
+          - text: "Immunocytochemistry"
+            href: lab-work/Immunocytochemistry.qmd
 
       - text: "Analysis"
         menu:
-          - text: "IsoformSwitchAnalyzeR Part 1"
-            href: analysis/isoformswitch-part1.qmd
-          - text: "IsoformSwitchAnalyzeR Part 2"
-            href: analysis/isoformswitch-part2.qmd
+          - text: "RNA-seq Analysis (HPC nfcore/rnaseq pipeline)"
+            href: https://marniemaddock.github.io/gadi-rnaseq-pipeline/
+          - text: "Differential Transcript Usage (Isoform Switching) - Part 1 (R)"
+            href: "analysis/Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA.qmd"
+          - text: "Differential Transcript Usage (Isoform Switching) - Part 2 (Ubuntu)"
+            href: "analysis/Isoform Switch Analysis - Part 2 (Ubuntu) - External Protein Predictions.qmd"
+          - text: "Differential Transcript Usage (Isoform Switching) - Part 3 (R)"
+            href: "analysis/Isoform Switch Analysis - Part 3 (R) - DTU Analysis and Visualisation.qmd"
+          - text: "Alternative Splicing Analysis - MAJIQ"
+            href: "analysis/MAJIQ - Alternative Splicing Analysis.qmd"
+          - text: "Proteomics Processing and Analysis - MaxQuant"
+            href: "analysis/Proteomics Processing and Analysis.qmd"
 
       - text: "FIJI Macros"
         menu:
-          - text: "FIJI Macro Tutorial"
-            href: https://github.com/MarnieMaddock/FIJI-macro-tutorial
-          - text: "Double-Positive Nuclei With Checks"
-            href: https://github.com/MarnieMaddock/Double-Positive-Nuclei-With-Checks
-          - text: "LIF to TIFF"
+          - text: "How to Make a FIJI Macro Tutorial"
+            href: https://marniemaddock.github.io/FIJI-macro-tutorial/FIJI-macro-tutorial.html
+          - text: "Convert LIF to TIF"
             href: https://github.com/MarnieMaddock/Lif-to-Tif
           - text: "Image Filename Randomiser"
             href: https://github.com/MarnieMaddock/Image-Filename-Randomiser
+          - text: "Neuron Confluency (Incucyte Images)"
+            href: https://github.com/MarnieMaddock/Neuron_Confluence
+          - text: "Neurite Outgrowth Analysis"
+            href: https://github.com/MarnieMaddock/Neurite-Analysis-NeuronJ
+          - text: "Double Positive Nuclei (Fluorescence Images)"
+            href: https://github.com/MarnieMaddock/Double-Positive-Nuclei
+          - text: "Double Positive Nuclei - with checks/pauses (Fluorescence Images)"
+            href: https://github.com/MarnieMaddock/Double-Positive-Nuclei-With-Checks
+          - text: "Double and Triple Positive Nuclei - with checks/pauses (Fluorescence Images)"
+            href: https://github.com/MarnieMaddock/Double-Triple-Positive-Nuclei-With-Checks
+          - text: "Mitochondrial Morphology"
+            href: https://github.com/MarnieMaddock/MitochondrialMorphology
+          - text: "Mitochondrial Flux"
+            href: https://github.com/MarnieMaddock/MitoFlux-Crossing-Counter
+          - text: "Mitochondrial Velocity (Modified KymoAnalyzer)"
+            href: https://github.com/MarnieMaddock/Mito-Velocity-KymoAnalyzer
+          - text: "Mitochondrial Density and Distribution Within Neurites"
+            href: https://github.com/MarnieMaddock/Mito-Density-Distribution-Spacing-Within-Neurite
+          - text: "Neurite Beading Analysis"
+            href: https://github.com/MarnieMaddock/Neurite-Beading-Analysis-Macro
+          - text: "Mitochondrial Morphology Annotation for Ground Truth Dataset Generation"
+            href: https://github.com/MarnieMaddock/Mito-Labelling-GroundTruth
 
       - text: "Software"
         menu:
           - text: "MitoClassify"
             href: software/mitoclassify.qmd
           - text: "ProntoPCR"
-            href: https://marniemaddock.github.io/ProntoPCR/
+            href: software/prontopcr.qmd
           - text: "FRDA Transcriptomic Atlas"
-            href: https://marniemaddock.github.io/FRDATranscriptomicAtlas/
+            href: software/FRDAatlas.qmd
 
     right:
       - icon: github
         href: https://github.com/MarnieMaddock/Public-Protocols
 
-  repo-url: https://github.com/MarnieMaddock/Public-Protocols
   repo-actions: [source, issue]
 
 format:
@@ -60,3 +86,6 @@ format:
 
 execute:
   enabled: false
+  
+navbar:
+  pinned: true

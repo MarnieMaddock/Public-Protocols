@@ -1,0 +1,67 @@
+---
+title: "Proteomics Processing and Analysis"
+format: html
+---
+
+The proteomics facility will send raw spectra files that are in a .raw format. If using the TMT kit, there should be one file per plex. Sometimes the facility processes the peptide search, but this is how you can do it yourself. For the experiments I did with Dezerae - there was two types of runs they performed:
+
+1. OSOT/OTOT: Better depth of coverage. MS^2^.
+2. RTS: Better quantification - but less depth. MS^3^.
+
+I processed both .raw data files from each type of MS method seperately.
+
+## Files Set-up
+
+1. Download .raw files from facility.
+2. Create a folder for the project e.g. Proteomics.
+3. Within the Proteomics folder, create another folder called raw_data.
+4. Transfer downloaded .raw files into the raw_data folder. If OSOT and RTS files are present then create two subfolders called OSOT and RTS and transfer the files into the appropriate folder.
+5. Create a folder called results.
+6. Copy the .raw files into the results folder. It is best to have an untouched copy of the data in the raw_data file, and the processed ones in the results folder. If OSOT and RTS files are present then create two subfolders called OSOT_v1 and RTS_v1 and copy the files into the appropriate folder. Version control the folders using v1, v2 etc.
+7. Download the Swiss-Prot curated FASTA file from UniProt and save it in the results folder. There should be around 20,420 proteins in this file. There is also another FASTA file that contains all the proteins in the human genome, as well as predicted ones, but these have not been curated/validated (UniPrto Human Proteome).
+
+<https://www.uniprot.org/uniprotkb?query=homo+sapiens&facets=reviewed%3Atrue%2Cmodel_organism%3A9606>
+
+8. Press Download (20K), select Download all (20,420), FASTA (canonical), compressed = No.
+9. Once downloaded, rename the file so that it has the date and number of proteins in the filename. These numbers need to be reported in your methods.
+10. Copy this file to each results/OSOT_v1 and results/RST_v1 folder. Copy the file to the raw_data file also.
+
+
+::: {.callout-note}
+At this point, there should be the swiss prot FASTA file as well as the .raw files in the result folder.
+:::
+
+## Downloading MaxQuant
+
+MaxQuant is used to do a peptide search. It can be downloaded from here: <https://www.maxquant.org/maxquant/> after filling out a form. The link will be sent to your email. Then download the MaxQuant software. Note down the version (v2.7.0.0) to report in your methods.
+
+## Using MaxQuant
+
+To set up a Preomics Kit and 11 Plex TMT Proteomics experiment do the following:
+
+1. Go to the Configuration Tab --> Modifications. We need to add the Preomics Modification.
+   - Click on the "Add" button.
+   - In the "Name" field, type "Preomics".
+   - In the "Description" type "Alkylation".
+   - In the "Type" field, leave it as Standard.
+   - In the "Composition" field, change the elements and number of elements to the same specifications on the preomics data sheet (e.g. H(11)OC(6)N. The calculated mass should match the one on the preomics data sheet.
+   - In the "Position" field, leave as anywhere.
+   - Under AA it will have K pre-selected. Remove K and add (C) Cysteine using the - and + button.
+2. Press Modify Table
+3. Press Save Changes
+4. Close MaxQuant and re-open. Go to the Configuration tab and check the new Preomics Modification is there.
+5. Open the Raw data tab and press 'Load folder'. Choose the results/OTOT_v1 folder etc to load the .raw files. The files should be around 1GB.
+6. Once the files have been loaded, the experiment name must be added (Experiment column). To do this click on one row, press Set experiment and give it a unique name (e.g. PLEX_01, PLEX_02, PLEX03 etc).
+   - Fraction = blank
+   - PTM = false
+   - Reference channels = blankReported MS
+7. Go to Group-specific parameters tab --> Type Tab. Under Type it is default as standard. If it is an OTOT experiment select Reporter MS2. For RST choose Reporter MS3.
+8. Add 11plex TMT to the isobaric labels section. Fill in he information based on the specifications sheet that comes with the TMT plex kit (11plex TMT --> select row --> Edit).
+9.  Go to the Modifications Tab and Ensure that the variable modifications are set to Oxidation (M) and Acetyl (Protein N-term). Under Fixed Modifications remove the default (Carbamidomethyl (C) and add the Preomics Modification).
+10. Go to the Digestion Tab and include Trypsin/P and LysC. Missed cleaved can be set to 2.
+11. The instrument will be detected automatically.
+12. Go to Global Parameters Tab --> Sequences and Add the swissprot FASTA file that is in the results folder. Click the Test button to ensure it has been read in correctly.
+13. Go to Global Parameters Tab --> Identification and select the Match between runs box. Keep the rest default.
+14. Change the number of threads in the bottom corner. If you have a computer with low RAM, or if you want to keep using the computer while its running use 4 threads.
+15. Go to File --> Save Parameters and save the params to the results folder.
+16. Press Start.

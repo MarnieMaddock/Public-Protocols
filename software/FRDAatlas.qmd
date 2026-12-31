@@ -1,0 +1,60 @@
+---
+title: "FRDA Transcriptomic Atlas"
+toc: false
+page-layout: full
+editor: source
+---
+
+::: {.software-intro}
+
+The FRDA Transcriptomic Atlas is an open-source R Shiny application for the exploration, visualisation and cross-study comparison of RNA-sequencing (RNA-seq) data associated with Friedreich ataxia (FRDA).
+
+The Atlas was developed as part of a systematic review and meta-analysis integrating 23 human bulk RNA-seq datasets across 10 cell and tissue types under a unified analytical framework. It provides an accessible resource for investigating shared and cell type-specific transcriptional alterations, exploring candidate biomarkers and generating new research hypotheses.
+
+:::
+
+::: {.software-links}
+
+[{{< fa arrow-up-right-from-square >}} Launch Application](https://marniem-frdatranscriptomicatlas.share.connect.posit.cloud/){.software-button .software-button-primary}
+
+[{{< fa book-open >}} User Handbook](https://marniemaddock.github.io/FRDATranscriptomicAtlas/){.software-button}
+
+[{{< fa brands github >}} GitHub](https://github.com/MarnieMaddock/FRDATranscriptomicAtlas){.software-button}
+
+[{{< fa file-lines >}} Preprint](https://doi.org/10.64898/2026.03.18.712785){.software-button}
+
+:::
+
+## Key Features
+
+- Principal component analysis (PCA).
+- Gene differential expression results.
+- Functional enrichment and pathway analysis.
+- Interactive volcano plots, heatmaps and Venn diagrams.
+- Gene expression visualisation using transcripts per million (TPM).
+- Cross-dataset comparisons using forest plots.
+- Candidate biomarker exploration and gene prioritisation.
+- Export of analytical results and customisable figures.
+
+## Availability
+
+The FRDA Transcriptomic Atlas is freely available as an online application or can be installed locally in R.
+
+Detailed installation instructions, analytical workflows and guidance on interpreting results are available in the [FRDA Transcriptomic Atlas Handbook](https://marniemaddock.github.io/FRDATranscriptomicAtlas/).
+
+
+## Publication and Citation
+
+If you use the FRDA Transcriptomic Atlas or its associated analyses in your research, please cite the associated manuscript:
+
+Maddock, M. L., et al. (2026). Friedreich ataxia transcriptomic dysregulation and identification of cell type-specific biomarkers: A systematic review and meta-analysis. *bioRxiv*. https://doi.org/10.64898/2026.03.18.712785
+
+The original publications associated with individual RNA-seq datasets should also be cited where relevant. Dataset information and associated references are available within the Atlas.
+
+## Developers
+
+Marnie L. Maddock and Prof. Mirella Dottori.
+
+## Licence
+
+The FRDA Transcriptomic Atlas software is distributed under the [MIT Licence](https://github.com/MarnieMaddock/FRDATranscriptomicAtlas/blob/main/LICENSE). The accompanying handbook is distributed under the Creative Commons Attribution 4.0 International Licence (CC BY 4.0).

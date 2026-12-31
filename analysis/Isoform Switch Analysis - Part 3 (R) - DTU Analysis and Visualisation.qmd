@@ -1,0 +1,2081 @@
+---
+title: "Isoform Switch Analysis - Part 3 (R) - Functional Consequences and Visualisation"
+execute:
+  eval: false
+format:
+  html:
+    toc: true
+    toc-location: right
+    toc-depth: 3
+    toc-expand: 1
+    toc-title: "Contents"
+---
+
+## Overview
+
+Following differential transcript usage (DTU) testing and sequence extraction in Part 1, external predictions generated in Part 2 are integrated into IsoformSwitchAnalyzeR. Alternative splicing events and predicted functional differences between switching isoforms are subsequently assessed.
+
+The analysis uses FDR ≤ 0.05 and absolute change in isoform fraction (|dIF|) ≥ 0.10. Positive dIF indicates higher isoform usage in FRDA relative to Control.
+
+### Required inputs
+
+| Input | Location relative to DTU_results |
+|---|---|
+| Switch objects | `hidden/switchAnalyzeRlist_withSeq_<label>.RData` |
+| CPAT | `<label>__nt_cpat.ORF_prob.best.tsv` |
+| PfamScan | `hidden/<label>_pfam.txt` |
+| SignalP | `SignalP/<label>__signalp6/prediction_results.txt` |
+| NetSurfP-3.0 | `NetSurfP/<label>_netsurfp.csv` |
+| DeepLoc | `DeepLoc2_out/<label>__AA_complete/results_*.csv` |
+| DeepTMHMM | `deepTMHMM_out/<label>_/TMRs.gff3` |
+
+Legacy DeepLoc filenames are also supported below. NetSurfP-3.0 predictions are imported using a locally corrected version of `analyzeNetSurfP3()` from IsoformSwitchAnalyzeR v2.12.0 to address an IDR start coordinate calculation error. The original prediction files and installed package remain unchanged.
+
+Run the R code sequentially in RStudio from the analysis project directory.
+
+## 1. Environment and Directory Configuration
+
+### 1.1 Load packages
+
+```r
+suppressPackageStartupMessages({
+  library(IsoformSwitchAnalyzeR)
+  library(dplyr)
+  library(readr)
+  library(stringr)
+})
+packageVersion("IsoformSwitchAnalyzeR")
+```
+
+### 1.2 Define directories and datasets
+
+```r
+results_dir <- "DTU_results"
+summary_dir <- file.path(results_dir, "object_summaries")
+summ_dir <- file.path(results_dir, "summaries")
+hidden_dir <- file.path(results_dir, "hidden")
+stopifnot(dir.exists(hidden_dir))
+dir.create(summ_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(summary_dir, recursive = TRUE, showWarnings = FALSE)
+
+datasets <- tibble::tibble(
+  label = c("Maddock_SN_FA1", "Maddock_SN_FA2", "Maddock_NCC_FA1",
+            "Maddock_NCC_FA2", "Maddock_LMN_FA2"),
+  alpha = 0.05,
+  dIF = 0.10
+)
+FORCE <- FALSE
+
+write_lines(
+  as.character(packageVersion("IsoformSwitchAnalyzeR")),
+  file.path(results_dir, "IsoformSwitchAnalyzeR_package_version.txt")
+)
+```
+
+## 2. Helper Functions
+
+### 2.1 Open reading frame verification
+
+ORF coordinates are required to map protein domains to transcript and genomic coordinates. Existing ORFs are retained.
+
+```r
+ensure_orf_ready <- function(sw) {
+  if (is.null(sw$orfAnalysis)) {
+    message("No ORF detected → running analyzeORF('longest').")
+    sw <- analyzeORF(switchAnalyzeRlist = sw, orfMethod = "longest")
+  }
+  sw
+}
+```
+
+### 2.2 Clean PfamScan predictions
+
+The original PfamScan output is converted to a 15-column tab-delimited table and restricted to matching transcript identifiers.
+
+```r
+# 2) Clean pfam_scan.pl output to the classic 15-column TSV
+#    (keeps only isoforms present in the switch list; strips comment lines)
+clean_pfam_raw_to_tmp <- function(pfam_txt, sw) {
+  stopifnot(file.exists(pfam_txt))
+  raw <- readLines(pfam_txt, warn = FALSE)
+  raw <- raw[!grepl("^\\s*#", raw)]
+  raw <- raw[nzchar(trimws(raw))]
+  if (!length(raw)) stop("PFAM file has no data lines: ", pfam_txt)
+
+  parts <- strsplit(trimws(raw), "\\s+")
+  parts <- parts[vapply(parts, length, integer(1)) >= 15L]
+
+  mat <- t(vapply(parts, function(x) x[1:15], character(15)))
+  pf  <- as.data.frame(mat, stringsAsFactors = FALSE, check.names = FALSE)
+  colnames(pf) <- c(
+    "seq_id","alignment_start","alignment_end","envelope_start","envelope_end",
+    "hmm_acc","hmm_name","type","hmm_start","hmm_end","hmm_length",
+    "bit_score","E_value","significant","clan"
+  )
+
+  # Drop any embedded header row
+  pf <- pf[pf$seq_id != "seq_id", , drop = FALSE]
+
+  # Coerce numerics (scientific notation is fine)
+  num_cols <- c("alignment_start","alignment_end","envelope_start","envelope_end",
+                "hmm_start","hmm_end","hmm_length","bit_score","E_value","significant")
+  for (cn in num_cols) pf[[cn]] <- suppressWarnings(as.numeric(pf[[cn]]))
+
+  # Keep only isoforms we know (strip transcript versions)
+  pf$seq_id <- sub("\\.\\d+$", "", pf$seq_id)
+  sw_ids    <- sub("\\.\\d+$", "", sw$isoformFeatures$isoform_id)
+  pf        <- pf[pf$seq_id %in% sw_ids, , drop = FALSE]
+  if (!nrow(pf)) stop("No PFAM rows match isoform_ids in switch list: ", pfam_txt)
+
+  # Write the cleaned table to a temp file (exact headers preserved)
+  tmp <- tempfile(fileext = ".tsv")
+  write.table(pf, tmp, sep = "\t", row.names = FALSE, quote = FALSE)
+  tmp
+}
+```
+
+### 2.3 Integrate protein domains
+
+The custom function retains the original alignment-based coordinate conversion and domain annotation logic. It assumes version-free identifiers in the switch object and uses an internal IsoformSwitchAnalyzeR function. A no-hit result must not be interpreted as domain absence unless the isoform was actually evaluated. Verify FASTA coverage and ORF mapping before interpreting domain changes.
+
+```r
+# 3) Manually attach PFAM to the switch list
+#    - Uses *alignment_start/end* as AA bounds (matches analyzePFAM())
+#    - Converts AA → transcript → genomic with the same internal converter
+attach_pfam_manually <- function(sw, pf_file, aa_file, quiet = FALSE) {
+  stopifnot(inherits(sw, "switchAnalyzeRlist"), file.exists(pf_file), file.exists(aa_file))
+  if (is.null(sw$orfAnalysis)) stop("ORF needs to be analyzed first (sw$orfAnalysis is NULL).")
+
+  # Identify isoforms submitted for PfamScan
+  aa_ids <- readLines(aa_file)
+  aa_ids <- sub("^>", "", aa_ids[startsWith(aa_ids, ">")])
+  aa_ids <- sub("\\s.*$", "", aa_ids)
+  aa_ids <- unique(sub("\\.[0-9]+$", "", aa_ids))
+  if (!length(aa_ids)) stop("No sequence identifiers found in the AA FASTA.")
+
+  pf <- read.delim(pf_file, stringsAsFactors = FALSE, check.names = FALSE)
+
+  # Verify that domain hits correspond to submitted sequences
+  if (any(!sub("\\.[0-9]+$", "", pf$seq_id) %in% aa_ids)) {
+    stop("Pfam domain hits found outside the submitted AA FASTA.")
+  }
+
+  # Use alignment bounds; drop envelope and HMM spans
+  pf$envelope_start <- pf$envelope_end <- pf$hmm_start <- pf$hmm_end <- pf$hmm_length <- NULL
+  names(pf)[match(c("alignment_start", "alignment_end"), names(pf))] <- c("orf_aa_start", "orf_aa_end")
+
+  # Map AA coordinates to transcript coordinates via ORF start
+  orfStartDF <- unique(as.data.frame(sw$orfAnalysis[, c("isoform_id", "orfTransciptStart")]))
+  ok_orf <- !is.na(orfStartDF[match(pf$seq_id, orfStartDF$isoform_id), 2])
+  if (any(!ok_orf)) stop("Pfam domain hits have missing ORF coordinates.")
+
+  pf$transcriptStart <- (as.numeric(pf$orf_aa_start) * 3 - 2) +
+    orfStartDF[match(pf$seq_id, orfStartDF$isoform_id), 2] - 1
+  pf$transcriptEnd <- (as.numeric(pf$orf_aa_end) * 3) +
+    orfStartDF[match(pf$seq_id, orfStartDF$isoform_id), 2] - 1
+
+  # Exon structures for relevant isoforms
+  exons_df <- as.data.frame(sw$exons[sw$exons$isoform_id %in% pf$seq_id, ])
+  if (!all(pf$seq_id %in% exons_df$isoform_id)) {
+    stop("Missing exon structures for Pfam isoforms.")
+  }
+  ex_split <- split(exons_df, exons_df$isoform_id)
+
+  conv <- getFromNamespace("convertCoordinatsTranscriptToGenomic", "IsoformSwitchAnalyzeR")
+
+  # Per-isoform coordinate conversion
+  out <- vector("list", length = length(ex_split))
+  names(out) <- names(ex_split)
+  if (!quiet) pb <- txtProgressBar(min = 0, max = length(out), style = 3)
+  i <- 0
+  for (tr in names(ex_split)) {
+    i <- i + 1
+    if (!quiet) setTxtProgressBar(pb, i)
+    aDF <- pf[pf$seq_id == tr, , drop = FALSE]
+    if (!nrow(aDF)) next
+    locEx <- as.data.frame(ex_split[[tr]])
+
+    aDF2 <- aDF
+    names(aDF2)[match(c("transcriptStart", "transcriptEnd"), names(aDF2))] <- c("start", "end")
+    orfPos <- lapply(seq_len(nrow(aDF2)), function(j)
+      conv(transcriptCoordinats = aDF2[j, ], exonStructure = locEx)
+    )
+    orfPosDf <- do.call(rbind, orfPos)
+    out[[tr]] <- cbind(aDF, orfPosDf, stringsAsFactors = FALSE)
+  }
+  if (!quiet) close(pb)
+
+  domain_df <- dplyr::bind_rows(out)
+  if (!nrow(domain_df)) stop("No domain rows produced after conversion.")
+
+  # Final ordering and slots (mimic analyzePFAM)
+  names(domain_df)[1] <- "isoform_id"
+  lead <- c("isoform_id", "hmm_acc", "hmm_name", "clan")
+  domain_df <- domain_df[, c(intersect(lead, names(domain_df)),
+                             setdiff(names(domain_df), lead)), drop = FALSE]
+  domain_df <- domain_df[order(domain_df$isoform_id, domain_df$transcriptStart, domain_df$hmm_name), ]
+
+  sw$domainAnalysis <- domain_df
+
+  # Classify isoforms using submitted AA sequence identifiers
+  iso_ids <- sub("\\.[0-9]+$", "", sw$isoformFeatures$isoform_id)
+  domain_ids <- unique(sub("\\.[0-9]+$", "", domain_df$isoform_id))
+  submitted <- iso_ids %in% aa_ids
+  has_dom <- iso_ids %in% domain_ids
+
+  sw$isoformFeatures$domain_identified <- NA_character_
+  sw$isoformFeatures$domain_identified[submitted] <- "no"
+  sw$isoformFeatures$domain_identified[submitted & has_dom] <- "yes"
+
+  # Annotation QC
+  if (!quiet) {
+    message("AA sequences submitted: ", length(aa_ids))
+    message("AA sequences matched to switch object: ", length(unique(iso_ids[submitted])))
+    message("Isoforms with predicted domains: ", length(unique(iso_ids[submitted & has_dom])))
+    message("Isoforms without predicted domains: ", length(unique(iso_ids[submitted & !has_dom])))
+    message("Isoforms not submitted: ", length(unique(iso_ids[!submitted])))
+    print(table(submitted, sw$isoformFeatures$domain_identified, useNA = "always"))
+  }
+  sw
+}
+```
+### 2.4 Correct NetSurfP-3.0 IDR coordinates
+
+In IsoformSwitchAnalyzeR v2.12.0, the smoothing-window offset is applied twice when calculating the amino acid start coordinates of intrinsically disordered regions (IDRs). With the default five-residue smoothing window, this shifts the IDR start coordinate downstream by two amino acids.
+
+A local copy of `analyzeNetSurfP3()` is modified to remove the duplicated offset. Transcript and genomic coordinates are subsequently recalculated using the native package functions.
+
+The correction does not alter IDR identification, region lengths, end coordinates or the original NetSurfP-3.0 predictions.
+
+```r
+analyzeNetSurfP3_corrected <- IsoformSwitchAnalyzeR::analyzeNetSurfP3
+
+nsp3_body <- paste(deparse(body(analyzeNetSurfP3_corrected)), collapse = "\n")
+
+old_expression <- paste0(
+  "rleDf\\$orf_aa_start\\s*<-\\s*rleDf\\$orf_aa_end\\s*-\\s*",
+  "rleDf\\$length\\s*\\+\\s*1\\s*\\+\\s*nRemovedByDrop"
+)
+
+stopifnot(length(regmatches(
+  nsp3_body, gregexpr(old_expression, nsp3_body, perl = TRUE)
+)[[1]]) == 1)
+
+nsp3_body_corrected <- sub(
+  old_expression,
+  "rleDf$orf_aa_start <- rleDf$orf_aa_end - rleDf$length + 1",
+  nsp3_body,
+  perl = TRUE
+)
+
+body(analyzeNetSurfP3_corrected) <- parse(text = nsp3_body_corrected)[[1]]
+
+cat(grep("orf_aa_start <-",
+  deparse(body(analyzeNetSurfP3_corrected)),
+  value = TRUE), sep = "\n")
+```
+
+This correction is specific to the affected implementation of `analyzeNetSurfP3()`. If a different package version is installed, verify whether the coordinate calculation has already been corrected before applying this modification.
+
+
+### 2.5 Locate prediction files and load checkpoints
+
+The following helpers support both the original filenames and the output layout in Part 2. Ambiguous timestamped DeepLoc results require manual selection rather than silently choosing a run.
+
+```r
+first_existing <- function(paths) {
+  hits <- paths[file.exists(paths)]
+  if (length(hits)) hits[1] else NA_character_
+}
+load_sw <- function(path) {
+  e <- new.env()
+  load(path, envir = e)
+  stopifnot(inherits(e$sw, "switchAnalyzeRlist"))
+  e$sw
+}
+prediction_paths <- function(label) {
+  dl_dir <- file.path(results_dir, "DeepLoc2_out", paste0(label, "__AA_complete"))
+  dl <- list.files(dl_dir, pattern = "^results_.*\\.csv$", full.names = TRUE)
+  if (length(dl) > 1) stop("Multiple DeepLoc runs for ", label, ": select the intended CSV.")
+  c(
+    CPAT = first_existing(file.path(results_dir, paste0(label, "__nt_cpat.ORF_prob.best.tsv"))),
+    Pfam = first_existing(file.path(hidden_dir, paste0(label, "_pfam.txt"))),
+    SignalP = first_existing(file.path(results_dir, "SignalP",
+      paste0(label, c("__signalp6", "_signalp6")), "prediction_results.txt")),
+    NetSurfP = first_existing(file.path(results_dir, "NetSurfP",
+      paste0(label, "_netsurfp.csv"))),
+    DeepLoc = first_existing(c(dl,
+      file.path(results_dir, "DeepLoc2_out", paste0(label, "_deeploc2.csv")))),
+    DeepTMHMM = first_existing(file.path(results_dir, "deepTMHMM_out",
+      c(paste0(label, "_"), label), "TMRs.gff3"))
+  )
+}
+```
+
+## 3. Integration of External Functional Predictions
+
+### 3.1 Check prediction availability
+
+Review the paths before starting. Missing predictions are reported and skipped during integration, as in the original workflow. Missing annotations are not negative predictions.
+
+```r
+for (label in datasets$label) {
+  message("\\n", label)
+  print(prediction_paths(label))
+}
+```
+
+### 3.2 Integrate predictions per dataset
+
+CPAT is converted to the expected web-format table using the human coding cutoff of 0.364. Non-coding ORFs are retained. PfamScan is integrated manually, and NetSurfP-3.0 is integrated using the locally corrected function defined in Section 2.4. The remaining tools use their corresponding IsoformSwitchAnalyzeR import functions.
+
+DeepLoc membrane association columns are excluded from the import, but the original CSV is retained.
+
+```r
+for (label in datasets$label) {
+  message("\\nDataset: ", label)
+  checkpoint <- file.path(hidden_dir, paste0("switchAnalyzeRlist_part2_", label, ".RData"))
+  if (!FORCE && file.exists(checkpoint)) {
+    message("Skipping existing annotation checkpoint.")
+    next
+  }
+  input <- file.path(hidden_dir, paste0("switchAnalyzeRlist_withSeq_", label, ".RData"))
+  sw <- load_sw(input)
+  paths <- prediction_paths(label)
+  if (anyNA(paths)) warning("Missing predictions: ", paste(names(paths)[is.na(paths)], collapse = ", "))
+  # CPAT: convert best-ORF TSV -> WEB, then analyzeCPAT
+  # Expected input (place on disk):
+  #   DTU_results/<label>__nt_cpat.ORF_prob.best.tsv
+  # This block writes: DTU_results/<label>__nt_cpat.WEB.tsv
+
+  cpat_best <- paths[["CPAT"]]
+  cpat_web  <- file.path(results_dir, paste0(label, "__nt_cpat.WEB.tsv"))
+
+  if (!is.na(cpat_best) && file.exists(cpat_best)) {
+    x <- read.delim(cpat_best, stringsAsFactors = FALSE, check.names = FALSE)
+    web <- data.frame(
+      Sequence.Name        = x$seq_ID,
+      Transcript.Length    = as.integer(x$mRNA),
+      RNA.size             = as.integer(x$mRNA),
+      ORF.size             = as.integer(x$ORF),
+      `Ficket.Score`       = as.numeric(x$Fickett),         # NOTE: one 't'
+      `Hexamer.Score`      = as.numeric(x$Hexamer),
+      `Coding.Probability` = as.numeric(x$Coding_prob),
+      label                = ifelse(x$Coding_prob >= 0.364, "coding", "noncoding"),
+      check.names = FALSE
+    )
+    write.table(web, file = cpat_web, sep = "\t", quote = FALSE, row.names = FALSE)
+
+    message("\n==============================")
+    message("Attaching CPAT results for: ", label)
+    sw <- analyzeCPAT(
+      switchAnalyzeRlist   = sw,
+      pathToCPATresultFile = cpat_web,
+      codingCutoff         = 0.364,
+      removeNoncodinORFs   = FALSE
+    )
+    sw
+    # Quick look at CPAT results
+    # How many isoforms got annotated?
+    message("How many isoforms got annotated? ", label, ":")
+    print(sum(!is.na(sw$isoformFeatures$codingPotentialValue)))
+  } else {
+    message("CPAT file not found for ", label, " — skipping CPAT attach.")
+  }
+
+  
+   # ── PFAM attach (manual: clean → attach) ─────────────────────────────────────
+  # Pfam: clean and manually attach domain predictions
+  pfam_file <- paths[["Pfam"]]
+  aa_file <- file.path(results_dir, paste0(label, "__AA_complete.fasta"))
+  
+  if (!is.na(pfam_file) && file.exists(pfam_file)) {
+    sw <- ensure_orf_ready(sw)
+    tmp_pfam <- clean_pfam_raw_to_tmp(pfam_file, sw)
+    sw <- attach_pfam_manually(sw, tmp_pfam, aa_file, quiet = FALSE)
+    unlink(tmp_pfam)
+    message("\n==============================")
+    message("Pfam results attached for: ", label)
+    print(sw)
+  } else {
+    message("Pfam file not found for ", label, "; skipping Pfam attach.")
+  }
+  
+  sigp_file <- paths[["SignalP"]]
+  if (!is.na(sigp_file) && file.exists(sigp_file)) {
+    sw <- analyzeSignalP(switchAnalyzeRlist = sw, pathToSignalPresultFile = sigp_file)
+    message("\n==============================")
+    message("SignalP results attached for: ", label)
+    sw
+  }
+
+    # NetSurfP-3.0
+  netsurf_file <- paths[["NetSurfP"]]
+  if (!is.na(netsurf_file) && file.exists(netsurf_file)) {
+    sw <- analyzeNetSurfP3_corrected(
+      switchAnalyzeRlist = sw,
+      pathToNetSurfP3resultFile = netsurf_file,
+      smoothingWindowSize = 5,
+      probabilityCutoff = 0.5,
+      minIdrSize = 30,
+      ignoreAfterBar = TRUE,
+      ignoreAfterSpace = TRUE,
+      ignoreAfterPeriod = TRUE
+    )
+
+    # Identify isoforms evaluated by NetSurfP
+    ns <- read_csv(netsurf_file,
+      col_types = cols_only(id = col_character()),
+      show_col_types = FALSE,
+      trim_ws = TRUE
+    )
+
+    # Standardise identifiers
+    ns$id <- sub("^>", "", ns$id)
+    ns$id <- sub("\\|.*$", "", ns$id)
+    ns$id <- sub("\\s.*$", "", ns$id)
+    ns$id <- sub("\\.[0-9]+$", "", ns$id)
+
+    predicted_ids <- unique(ns$id)
+    valid_orf_ids <- unique(sw$orfAnalysis$isoform_id[
+      !is.na(sw$orfAnalysis$orfTransciptStart)])
+    evaluated_ids <- intersect(predicted_ids, valid_orf_ids)
+    idr_ids <- unique(sw$idrAnalysis$isoform_id)
+    iso_ids <- sw$isoformFeatures$isoform_id
+
+    # Distinguish negative and missing predictions
+    evaluated <- iso_ids %in% evaluated_ids
+    has_idr <- iso_ids %in% idr_ids
+    sw$isoformFeatures$idr_identified <- NA_character_
+    sw$isoformFeatures$idr_identified[evaluated] <- "no"
+    sw$isoformFeatures$idr_identified[evaluated & has_idr] <- "yes"
+
+    # Validate corrected IDR coordinates
+    if (!is.null(sw$idrAnalysis) && nrow(sw$idrAnalysis) > 0) {
+      stopifnot(all(
+        sw$idrAnalysis$length ==
+          sw$idrAnalysis$orf_aa_end - sw$idrAnalysis$orf_aa_start + 1
+      ))
+    }
+
+    # Annotation QC
+    message("\n==============================")
+    message("NetSurfP-3.0 results attached for: ", label)
+    message("AA sequences predicted: ", length(predicted_ids))
+    message("AA sequences matched: ", length(unique(iso_ids[evaluated])))
+    message("Isoforms with IDRs: ", length(unique(iso_ids[evaluated & has_idr])))
+    message("Isoforms without IDRs: ", length(unique(iso_ids[evaluated & !has_idr])))
+    message("Isoforms not evaluated: ", length(unique(iso_ids[!evaluated])))
+    message("IDR coordinate consistency: PASSED")
+    print(table(evaluated, sw$isoformFeatures$idr_identified, useNA = "always"))
+    print(sw)
+  }
+
+  
+  deeploc_file <- paths[["DeepLoc"]]
+  if (!is.na(deeploc_file) && file.exists(deeploc_file)) {
+    #load file and remove unwanted columns
+    dl <- read_csv(deeploc_file, show_col_types = FALSE)
+
+    dl <- dl %>%
+      dplyr::select(
+        Protein_ID, Localizations, Signals,
+        Cytoplasm, Nucleus, Extracellular, `Cell membrane`, Mitochondrion,
+        Plastid, `Endoplasmic reticulum`, `Lysosome/Vacuole`, `Golgi apparatus`, Peroxisome
+      )
+
+    # Save a cleaned copy (for analyzeDeepLoc2)
+    deeploc_clean <- file.path(results_dir, paste0(label, "_deeploc2.csv"))
+    write_csv(dl, deeploc_clean)
+    #parse to sw
+    sw <- analyzeDeepLoc2(switchAnalyzeRlist = sw, pathToDeepLoc2resultFile = deeploc_clean)
+    message("\n==============================")
+    message("DeepLoc2 results attached for: ", label)
+    sw
+  }
+
+  deeptm_file <- paths[["DeepTMHMM"]]
+  if (!is.na(deeptm_file) && file.exists(deeptm_file)) {
+    sw <- analyzeDeepTMHMM(switchAnalyzeRlist = sw, pathToDeepTMHMMresultFile = deeptm_file)
+    message("\n==============================")
+    message("DeepTMHMM results attached for: ", label)
+    sw
+  }
+
+  if (!anyNA(paths)) {
+    save(sw, file = checkpoint, compress = "xz")
+    message("Saved: ", checkpoint)
+  } else {
+    warning("Incomplete predictions for ", label, "; checkpoint not saved.")
+  }
+  gc()
+}
+```
+
+The `part2` checkpoint filename is retained for compatibility with existing R objects; it refers to the original R annotation stage, not the Ubuntu document. 
+
+### 3.3 Functional Annotation Quality Control
+
+Missing functional predictions should be distinguished from negative predictions. Isoforms without predicted protein domains, signal peptides or intrinsically disordered regions should only be classified as negative if they were successfully evaluated by the corresponding prediction tool.
+
+The absence of an identified functional consequence does not necessarily indicate the absence of a biological effect.
+
+#### 3.3.1 Sequence extraction coverage
+
+Nucleotide sequence availability is assessed relative to all retained isoforms. Amino acid sequence availability is additionally assessed relative to isoforms with annotated ORFs.
+
+```r
+# Standardise transcript identifiers
+standardise_ids <- function(x) {
+  x <- sub("^>", "", x)
+  x <- sub("\\|.*$", "", x)
+  x <- sub("\\s.*$", "", x)
+  sub("\\.[0-9]+$", "", x)
+}
+
+# Extract identifiers from FASTA files
+get_fasta_ids <- function(path) {
+  if (!file.exists(path)) stop("Missing FASTA file: ", path)
+  headers <- readLines(path)
+  ids <- standardise_ids(headers[startsWith(headers, ">")])
+  if (anyDuplicated(ids)) stop("Duplicate FASTA identifiers: ", path)
+  ids
+}
+
+fasta_qc <- bind_rows(lapply(seq_len(nrow(datasets)), function(i) {
+  label <- datasets$label[i]
+  alpha <- datasets$alpha[i]
+  dIF <- datasets$dIF[i]
+
+  sw <- load_sw(file.path(hidden_dir,
+    paste0("switchAnalyzeRlist_withSeq_", label, ".RData")))
+
+  nt_ids <- get_fasta_ids(file.path(results_dir, paste0(label, "__nt.fasta")))
+  aa_ids <- get_fasta_ids(file.path(results_dir, paste0(label, "__AA_complete.fasta")))
+
+  features <- sw$isoformFeatures
+  iso_ids <- unique(standardise_ids(features$isoform_id))
+  orf_ids <- unique(standardise_ids(sw$orfAnalysis$isoform_id[
+    !is.na(sw$orfAnalysis$orfTransciptStart)]))
+  sig_ids <- unique(standardise_ids(features$isoform_id[
+    which(!is.na(features$isoform_switch_q_value) &
+      features$isoform_switch_q_value <= alpha &
+      abs(features$dIF) >= dIF)]))
+
+  tibble(
+    dataset = label,
+    total_isoforms = length(iso_ids),
+    nt_sequences = length(nt_ids),
+    nt_matched = sum(iso_ids %in% nt_ids),
+    nt_unmatched = sum(!nt_ids %in% iso_ids),
+    nt_coverage_pct = 100 * sum(iso_ids %in% nt_ids) / length(iso_ids),
+    isoforms_with_orf = sum(iso_ids %in% orf_ids),
+    orf_coverage_pct = 100 * sum(iso_ids %in% orf_ids) / length(iso_ids),
+    aa_sequences = length(aa_ids),
+    aa_matched = sum(iso_ids %in% aa_ids),
+    aa_unmatched = sum(!aa_ids %in% iso_ids),
+    aa_coverage_pct = 100 * sum(iso_ids %in% aa_ids) / length(iso_ids),
+    aa_orf_coverage_pct = 100 * sum(orf_ids %in% aa_ids) / length(orf_ids),
+    aa_without_orf = sum(!aa_ids %in% orf_ids),
+    aa_without_nt = sum(!aa_ids %in% nt_ids),
+    significant_isoforms = length(sig_ids),
+    significant_with_nt = sum(sig_ids %in% nt_ids),
+    significant_with_orf = sum(sig_ids %in% orf_ids),
+    significant_with_aa = sum(sig_ids %in% aa_ids),
+    significant_nt_coverage_pct = 100 * sum(sig_ids %in% nt_ids) / length(sig_ids),
+    significant_aa_coverage_pct = 100 * sum(sig_ids %in% aa_ids) / length(sig_ids)
+  )
+}))
+
+print(fasta_qc, width = Inf)
+write_csv(fasta_qc, file.path(summ_dir, "QC_sequence_extraction.csv"))
+```
+
+Investigate missing sequences where necessary, particularly when significantly switching isoforms lack nucleotide sequences or when annotated ORFs lack extracted amino acid sequences.
+
+Missing sequences should not automatically result in exclusion from the DTU results, but may limit downstream functional consequence assessment.
+
+#### 3.3.2 External functional prediction coverage
+
+Annotation coverage is assessed relative to nucleotide sequences submitted to CPAT and amino acid sequences submitted to the protein prediction tools.
+
+```r
+prediction_qc <- bind_rows(lapply(datasets$label, function(label) {
+  checkpoint <- file.path(hidden_dir,
+    paste0("switchAnalyzeRlist_part2_", label, ".RData"))
+  if (!file.exists(checkpoint)) {
+    warning("Annotation checkpoint missing for ", label)
+    return(NULL)
+  }
+
+  sw <- load_sw(checkpoint)
+  nt_ids <- get_fasta_ids(file.path(results_dir, paste0(label, "__nt.fasta")))
+  aa_ids <- get_fasta_ids(file.path(results_dir, paste0(label, "__AA_complete.fasta")))
+
+  features <- sw$isoformFeatures %>%
+    as_tibble() %>%
+    mutate(isoform_id = standardise_ids(isoform_id))
+
+  count_annotated <- function(column, submitted_ids) {
+    length(unique(features$isoform_id[
+      features$isoform_id %in% submitted_ids &
+        !is.na(features[[column]])
+    ]))
+  }
+
+  tibble(
+    dataset = label,
+    tool = c("CPAT", "Pfam", "NetSurfP-3.0",
+      "SignalP", "DeepLoc", "DeepTMHMM"),
+    submitted = c(length(nt_ids), rep(length(aa_ids), 5)),
+    annotated = c(
+      count_annotated("codingPotentialValue", nt_ids),
+      count_annotated("domain_identified", aa_ids),
+      count_annotated("idr_identified", aa_ids),
+      count_annotated("signal_peptide_identified", aa_ids),
+      count_annotated("sub_cell_location", aa_ids),
+      sum(aa_ids %in% standardise_ids(sw$topologyAnalysis$isoform_id))
+    )
+  ) %>%
+    mutate(
+      missing = submitted - annotated,
+      coverage_pct = round(100 * annotated / submitted, 2)
+    )
+}))
+
+print(prediction_qc, n = Inf, width = Inf)
+write_csv(prediction_qc, file.path(summ_dir, "QC_prediction_coverage.csv"))
+```
+
+These summaries quantify sequence availability and integrated annotation coverage. They do not establish the biological accuracy of the individual predictions.
+
+
+## 4. Alternative Splicing and Functional Consequence Analysis
+### 4.1 Define consequence categories
+
+Functional differences associated with isoform switching are assessed using 13 consequence categories supported by IsoformSwitchAnalyzeR.
+
+| Category | Interpretation |
+|---|---|
+| `intron_retention` | Difference in intron retention |
+| `coding_potential` | Difference in predicted coding potential |
+| `ORF_seq_similarity` | Difference in ORF sequence overlap according to the package similarity metric |
+| `NMD_status` | Difference in predicted nonsense-mediated decay sensitivity |
+| `domains_identified` | Difference in predicted protein domain content |
+| `IDR_identified` | Difference in predicted intrinsically disordered region presence |
+| `signal_peptide_identified` | Difference in predicted signal peptide presence |
+| `ORF_length` | Difference in annotated ORF length |
+| `5_utr_length` | Difference in 5′ untranslated region length |
+| `3_utr_length` | Difference in 3′ untranslated region length |
+| `domain_length` | Difference in predicted protein domain length |
+| `sub_cell_location` | Difference in predicted subcellular localisation |
+| `isoform_topology` | Difference in predicted protein topology |
+
+```r
+consequencesOfInterest <- c(
+  "intron_retention",
+  "coding_potential",
+  "ORF_seq_similarity",
+  "NMD_status",
+  "domains_identified",
+  "IDR_identified",
+  "signal_peptide_identified",
+  "ORF_length",
+  "5_utr_length",
+  "3_utr_length",
+  "domain_length",
+  "sub_cell_location",
+  "isoform_topology"
+)
+```
+
+#### Excluded consequence categories
+
+The following categories were considered but excluded from the final workflow.
+
+| Category | Reason for exclusion |
+|---|---|
+| `domain_isotype` | Incompatibility with the manually integrated Pfam annotations and errors during combined consequence analysis |
+| `IDR_type` | NetSurfP-3.0 regions are assigned a single IDR classification during integration |
+| `IDR_length` | Error in the native consequence comparison function in IsoformSwitchAnalyzeR v2.12.0 |
+
+#### Consequence thresholds
+
+The default IsoformSwitchAnalyzeR consequence comparison thresholds are retained.
+
+| Parameter | Default | Description |
+|---|---:|---|
+| `ntCutoff` | 50 | Absolute nucleotide length difference threshold |
+| `ntFracCutoff` | NULL | No additional fractional nucleotide length threshold |
+| `ntJCsimCutoff` | 0.8 | Nucleotide sequence similarity threshold |
+| `AaCutoff` | 10 | Absolute amino acid length difference threshold |
+| `AaFracCutoff` | 0.8 | Relative amino acid length threshold |
+| `AaJCsimCutoff` | 0.9 | Amino acid sequence similarity threshold |
+
+Threshold applicability varies between consequence categories. The ORF sequence similarity metric should not be interpreted as conventional amino acid percentage identity.
+
+ORF-dependent consequences may reflect the gain or loss of an annotated ORF rather than a difference between two predicted protein products.
+
+### 4.2 Classify splicing events and analyse consequences
+
+Alternative splicing events are classified for genes exhibiting significant differential transcript usage using `analyzeAlternativeSplicing()`.
+
+Functional consequences are subsequently assessed between isoforms with increased and decreased relative usage using `analyzeSwitchConsequences()`.
+
+The following settings are used:
+
+| Parameter | Value | Description |
+|---|---|---|
+| `alpha` | 0.05 | Significance threshold |
+| `dIFcutoff` | 0.10 | Minimum absolute change in isoform fraction |
+| `onlySigIsoforms` | FALSE | Allow non-significant isoforms to participate in comparisons within switching genes, subject to the package pairing criteria |
+| `removeNonConseqSwitches` | FALSE | Retain comparisons without detected functional consequences |
+
+Retaining all comparisons enables the proportion of assessed isoform pairs and genes with predicted functional consequences to be calculated.
+
+Consequence assessments are classified as:
+
+- `TRUE`: A predicted difference was identified.
+- `FALSE`: No difference was identified according to the applicable comparison criteria.
+- `NA`: The consequence was not evaluable or applicable.
+
+The number of evaluable comparisons may differ between consequence categories due to ORF availability, functional annotation coverage and category-specific requirements.
+
+Predicted functional consequences should not be interpreted as experimentally confirmed changes in protein abundance, structure or function.
+
+## 5. Export Isoform Switching Results
+
+The following loop performs consequence analysis and exports the two summaries, ranked switch tables and final objects. Existing final checkpoints are skipped unless `FORCE` is enabled.
+
+```r
+for (i in seq_len(nrow(datasets))) {
+  label <- datasets$label[i]
+  alpha <- datasets$alpha[i]
+  dIF <- datasets$dIF[i]
+  final_path <- file.path(hidden_dir, paste0("switchAnalyzeRlist_final_", label, ".RData"))
+  if (!FORCE && file.exists(final_path)) next
+  input_path <- file.path(hidden_dir,
+  paste0("switchAnalyzeRlist_part2_", label, ".RData"))
+  if (!file.exists(input_path)) {
+    warning("Annotation checkpoint missing for ", label, ". Skipping.")
+    next
+  }
+  
+  sw <- load_sw(input_path)
+  sw <- analyzeAlternativeSplicing(switchAnalyzeRlist = sw,
+    onlySwitchingGenes = TRUE, alpha = alpha, dIFcutoff = dIF)
+  sw <- analyzeSwitchConsequences(switchAnalyzeRlist = sw,
+    consequencesToAnalyze = consequencesOfInterest,
+    alpha = alpha, dIFcutoff = dIF,
+    onlySigIsoforms = FALSE, removeNonConseqSwitches = FALSE)
+  write_csv(extractSwitchSummary(sw, dIFcutoff = dIF, filterForConsequences = FALSE),
+    file.path(summ_dir, paste0(label, "_switch_summary_all.csv")))
+  write_csv(extractSwitchSummary(sw, dIFcutoff = dIF, filterForConsequences = TRUE),
+    file.path(summ_dir, paste0(label, "_switch_summary_conseq.csv")))
+  sw_all <- extractTopSwitches(sw, alpha = alpha, dIFcutoff = dIF,
+    filterForConsequences = FALSE, n = Inf)
+  sw_conseq <- extractTopSwitches(sw, alpha = alpha, dIFcutoff = dIF,
+    filterForConsequences = TRUE, n = Inf)
+  write_csv(sw_all, file.path(summ_dir, paste0(label, "_switches_all.csv")))
+  write_csv(sw_conseq, file.path(summ_dir, paste0(label, "_switches_conseq.csv")))
+    # Complete pairwise consequence results
+  consequence_data <- as_tibble(sw$switchConsequence)
+  write_csv(consequence_data,
+    file.path(summ_dir, paste0(label, "_consequences_all.csv")))
+
+  # Consequence category summary
+  consequence_qc <- consequence_data %>%
+    group_by(featureCompared) %>%
+    summarise(
+      n_total = n(),
+      n_different = sum(isoformsDifferent == TRUE, na.rm = TRUE),
+      n_unchanged = sum(isoformsDifferent == FALSE, na.rm = TRUE),
+      n_NA = sum(is.na(isoformsDifferent)),
+      n_evaluable = n_different + n_unchanged,
+      pct_different = ifelse(n_evaluable > 0,
+        round(100 * n_different / n_evaluable, 2), NA_real_),
+      .groups = "drop"
+    )
+
+  # Individual isoform-pair summary
+  pair_summary <- consequence_data %>%
+    group_by(gene_ref, gene_name, isoformUpregulated, isoformDownregulated) %>%
+    summarise(
+      n_consequences = sum(isoformsDifferent == TRUE, na.rm = TRUE),
+      n_evaluable = sum(!is.na(isoformsDifferent)),
+      n_NA = sum(is.na(isoformsDifferent)),
+      .groups = "drop"
+    )
+
+  # Gene-level consequence classification
+  gene_summary <- sw$isoformFeatures %>%
+    as_tibble() %>%
+    distinct(gene_ref, switchConsequencesGene) %>%
+    count(switchConsequencesGene)
+
+  # Overall consequence summary
+  overall_summary <- pair_summary %>%
+    summarise(
+      dataset = label,
+      n_pairs = n(),
+      n_pairs_with_consequences = sum(n_consequences > 0),
+      n_pairs_without_detected_consequences = sum(n_consequences == 0 & n_evaluable > 0),
+      n_pairs_unevaluable = sum(n_evaluable == 0),
+      n_genes_assessed = n_distinct(gene_ref),
+      n_genes_with_consequences = n_distinct(gene_ref[n_consequences > 0]),
+      n_predicted_consequences = sum(n_consequences)
+    )
+
+  # Export consequence summaries
+  write_csv(consequence_qc,
+    file.path(summ_dir, paste0(label, "_consequence_category_summary.csv")))
+  write_csv(pair_summary,
+    file.path(summ_dir, paste0(label, "_consequence_pair_summary.csv")))
+  write_csv(gene_summary,
+    file.path(summ_dir, paste0(label, "_consequence_gene_summary.csv")))
+  write_csv(overall_summary,
+    file.path(summ_dir, paste0(label, "_consequence_overall_summary.csv")))
+
+  print(consequence_qc, n = Inf)
+  print(overall_summary, width = Inf)
+  save(sw, file = final_path, compress = "xz")
+  message("Completed: ", label)
+  gc()
+}
+```
+
+### 5.1 Output files
+
+The following files are generated for each completed comparison.
+
+| Output file suffix | Description |
+|---|---|
+| `_switch_summary_all.csv` | Native summary of all identified switches |
+| `_switch_summary_conseq.csv` | Native consequence-filtered switch summary |
+| `_switches_all.csv` | Ranked table of all switches |
+| `_switches_conseq.csv` | Ranked consequence-associated switches |
+| `_consequences_all.csv` | Complete pairwise consequence annotations |
+| `_consequence_category_summary.csv` | Number and proportion of evaluable pairs exhibiting each consequence |
+| `_consequence_pair_summary.csv` | Number of predicted consequences per isoform pair |
+| `_consequence_gene_summary.csv` | Gene counts according to native consequence classification |
+| `_consequence_overall_summary.csv` | Overall pairwise and gene-level consequence counts |
+| `switchAnalyzeRlist_final_<label>.RData` | Final annotated switch object, saved in the `hidden` directory |
+
+CSV files are saved in the `summaries` directory.
+
+### 5.2 Interpretation of consequence summaries
+
+The native consequence-filtered switch summary and the direct pairwise consequence summary represent different units of analysis and should not be treated as interchangeable.
+
+For each consequence category, the proportion of predicted differences is calculated as:
+
+$$
+\text{Percentage with consequence} =
+\frac{n_{\mathrm{TRUE}}}{n_{\mathrm{TRUE}} + n_{\mathrm{FALSE}}}
+\times 100
+$$
+
+Unevaluable assessments (`NA`) are excluded from the denominator.
+
+An isoform pair is classified as having predicted functional consequences if at least one assessed category is `TRUE`. A gene is classified as having predicted functional consequences if at least one associated isoform pair exhibits a predicted difference.
+
+Genes without an evaluable isoform pair should be distinguished from genes assessed without detected functional consequences.
+
+Individual isoform pairs can exhibit multiple predicted consequences. Consequently, the total number of predicted consequences may exceed the number of isoform pairs.
+
+### 5.3 Combined functional consequence summaries
+
+Combine the exported consequence summaries across all datasets to facilitate comparisons between experimental conditions, cell types and donor backgrounds.
+
+The combined summaries retain dataset identifiers and distinguish between individual isoform pairs, genes and consequence categories.
+
+```r
+combined_overall <- bind_rows(lapply(datasets$label, function(label) {
+  read_csv(file.path(summ_dir, paste0(label, "_consequence_overall_summary.csv")),
+    show_col_types = FALSE)
+})) %>%
+  mutate(
+    pct_pairs_with_consequences = round(100 * n_pairs_with_consequences / n_pairs, 2),
+    pct_genes_with_consequences = round(100 * n_genes_with_consequences / n_genes_assessed, 2),
+    mean_consequences_per_pair = round(n_predicted_consequences / n_pairs, 2)
+  )
+
+combined_category <- bind_rows(lapply(datasets$label, function(label) {
+  read_csv(file.path(summ_dir, paste0(label, "_consequence_category_summary.csv")),
+    show_col_types = FALSE) %>%
+    mutate(dataset = label, .before = 1)
+}))
+
+combined_pair <- bind_rows(lapply(datasets$label, function(label) {
+  read_csv(file.path(summ_dir, paste0(label, "_consequence_pair_summary.csv")),
+    show_col_types = FALSE) %>%
+    mutate(dataset = label, .before = 1)
+}))
+
+combined_gene <- bind_rows(lapply(datasets$label, function(label) {
+  read_csv(file.path(summ_dir, paste0(label, "_consequence_gene_summary.csv")),
+    show_col_types = FALSE) %>%
+    mutate(dataset = label, .before = 1)
+}))
+
+print(combined_overall, n = Inf, width = Inf)
+print(combined_category, n = Inf, width = Inf)
+print(combined_gene, n = Inf, width = Inf)
+
+write_csv(combined_overall, file.path(summ_dir, "Combined_consequence_overall_summary.csv"))
+write_csv(combined_category, file.path(summ_dir, "Combined_consequence_category_summary.csv"))
+write_csv(combined_pair, file.path(summ_dir, "Combined_consequence_pair_summary.csv"))
+write_csv(combined_gene, file.path(summ_dir, "Combined_consequence_gene_summary.csv"))
+```
+
+#### Combined output files
+
+| Output file | Description |
+|---|---|
+| `Combined_consequence_overall_summary.csv` | Overall consequence counts and proportions per dataset |
+| `Combined_consequence_category_summary.csv` | Category-specific consequence counts and evaluable proportions |
+| `Combined_consequence_pair_summary.csv` | Functional consequence counts for individual isoform pairs |
+| `Combined_consequence_gene_summary.csv` | Native gene-level consequence classification counts |
+
+The proportion of genes with predicted consequences is calculated relative to genes represented in the assessed isoform pairs, rather than all genes exhibiting significant differential transcript usage.
+
+Consequence category proportions are calculated using category-specific evaluable denominators.
+
+When pooling counts across datasets, genes, isoforms and isoform pairs are treated as comparison-specific observations rather than globally unique entities.
+
+### 5.4 Prediction coverage within assessed isoform pairs
+
+Although overall external prediction coverage is assessed during annotation integration, not all annotated isoforms participate in pairwise functional consequence comparisons.
+
+Prediction coverage is therefore reassessed specifically for isoforms included in the final pairwise consequence analysis.
+
+CPAT coverage is assessed across all participating isoforms and separately among isoforms containing an annotated ORF. Protein feature annotation coverage is assessed among ORF-containing isoforms.
+
+```r
+switch_prediction_qc <- bind_rows(lapply(datasets$label, function(label) {
+  sw <- load_sw(file.path(hidden_dir, paste0("switchAnalyzeRlist_final_", label, ".RData")))
+  pair_ids <- unique(c(sw$switchConsequence$isoformUpregulated,
+                       sw$switchConsequence$isoformDownregulated))
+
+  orf_status <- sw$orfAnalysis %>%
+    as_tibble() %>%
+    group_by(isoform_id) %>%
+    summarise(has_ORF = any(!is.na(orfTransciptLength)), .groups = "drop")
+
+  features <- sw$isoformFeatures %>%
+    as_tibble() %>%
+    filter(isoform_id %in% pair_ids) %>%
+    select(isoform_id, codingPotentialValue, domain_identified,
+           idr_identified, signal_peptide_identified, sub_cell_location) %>%
+    distinct() %>%
+    left_join(orf_status, by = "isoform_id") %>%
+    mutate(has_ORF = coalesce(has_ORF, FALSE))
+
+  protein_features <- features %>% filter(has_ORF)
+
+  tibble(
+    dataset = label,
+    n_pair_isoforms = n_distinct(features$isoform_id),
+    n_ORF_isoforms = n_distinct(protein_features$isoform_id),
+    missing_CPAT_all = sum(is.na(features$codingPotentialValue)),
+    missing_CPAT_ORF = sum(is.na(protein_features$codingPotentialValue)),
+    missing_Pfam = sum(is.na(protein_features$domain_identified)),
+    missing_NetSurfP = sum(is.na(protein_features$idr_identified)),
+    missing_SignalP = sum(is.na(protein_features$signal_peptide_identified)),
+    missing_DeepLoc = sum(is.na(protein_features$sub_cell_location)),
+    missing_DeepTMHMM = sum(!protein_features$isoform_id %in% sw$topologyAnalysis$isoform_id)
+  )
+}))
+
+print(switch_prediction_qc, n = Inf, width = Inf)
+write_csv(switch_prediction_qc, file.path(summ_dir, "QC_switch_prediction_coverage.csv"))
+```
+
+#### Interpretation of prediction coverage
+
+Missing protein feature annotations in isoforms without an annotated ORF are expected and do not necessarily indicate prediction failure.
+
+Missing annotations among ORF-containing isoforms may arise from incomplete ORFs, unsuccessful protein sequence extraction or incomplete external prediction coverage.
+
+Missing annotations should be distinguished from confirmed negative predictions, such as the absence of a protein domain, signal peptide or intrinsically disordered region.
+
+IsoformSwitchAnalyzeR may interpret missing protein feature annotations as feature absence in some consequence categories. Where incomplete annotation coverage is identified, the affected isoforms and associated pairwise consequence calls should be inspected to determine their potential impact on downstream results.
+
+This assessment does not modify the original functional consequence annotations or final switch objects.
+
+### 5.5 Stratification of functional consequences by ORF status
+
+Protein-related functional consequences may arise from differences between two predicted protein products or from switching between isoforms with and without an annotated ORF.
+
+To distinguish these scenarios, assessed isoform pairs are classified into three groups:
+
+| ORF status | Description |
+|---|---|
+| Neither isoform | Neither isoform contains an annotated ORF |
+| One isoform | Only one of the two isoforms contains an annotated ORF |
+| Both isoforms | Both isoforms contain an annotated ORF |
+
+ORF status is determined using the ORF annotations stored within each final `switchAnalyzeRlist` object.
+
+```r
+consequence_ORF_all <- bind_rows(lapply(datasets$label, function(label) {
+  sw <- load_sw(file.path(hidden_dir, paste0("switchAnalyzeRlist_final_", label, ".RData")))
+  orf_status <- sw$orfAnalysis %>%
+    as_tibble() %>%
+    group_by(isoform_id) %>%
+    summarise(has_ORF = any(!is.na(orfTransciptLength)), .groups = "drop")
+
+  sw$switchConsequence %>%
+    as_tibble() %>%
+    left_join(orf_status %>% rename(isoformUpregulated = isoform_id, ORF_up = has_ORF),
+      by = "isoformUpregulated") %>%
+    left_join(orf_status %>% rename(isoformDownregulated = isoform_id, ORF_down = has_ORF),
+      by = "isoformDownregulated") %>%
+    mutate(
+      dataset = label,
+      ORF_up = coalesce(ORF_up, FALSE),
+      ORF_down = coalesce(ORF_down, FALSE),
+      n_ORFs = as.integer(ORF_up) + as.integer(ORF_down),
+      ORF_status = case_when(
+        n_ORFs == 0 ~ "Neither isoform",
+        n_ORFs == 1 ~ "One isoform",
+        n_ORFs == 2 ~ "Both isoforms"
+      )
+    )
+}))
+```
+
+#### 5.5.1 Distribution of ORF status across isoform pairs
+
+Each unique isoform pair is counted once per dataset, irrespective of the number of functional consequences assessed.
+
+```r
+ORF_pair_summary <- consequence_ORF_all %>%
+  distinct(dataset, gene_ref, isoformUpregulated, isoformDownregulated, ORF_status) %>%
+  count(dataset, ORF_status, name = "n_pairs") %>%
+  group_by(dataset) %>%
+  mutate(pct_pairs = round(100 * n_pairs / sum(n_pairs), 2)) %>%
+  ungroup()
+
+print(ORF_pair_summary, n = Inf, width = Inf)
+```
+
+#### 5.5.2 Functional consequences stratified by ORF status
+
+Functional consequence frequencies are calculated separately for each ORF status group and consequence category.
+
+Unevaluable assessments are excluded from the category-specific denominators.
+
+```r
+ORF_consequence_summary <- consequence_ORF_all %>%
+  group_by(dataset, ORF_status, featureCompared) %>%
+  summarise(
+    n_total = n(),
+    n_different = sum(isoformsDifferent == TRUE, na.rm = TRUE),
+    n_unchanged = sum(isoformsDifferent == FALSE, na.rm = TRUE),
+    n_NA = sum(is.na(isoformsDifferent)),
+    n_evaluable = n_different + n_unchanged,
+    pct_different = ifelse(n_evaluable > 0,
+      round(100 * n_different / n_evaluable, 2), NA_real_),
+    .groups = "drop"
+  )
+
+print(ORF_consequence_summary, n = Inf, width = Inf)
+```
+
+#### 5.5.3 Export ORF-stratified results
+
+```r
+write_csv(consequence_ORF_all, file.path(summ_dir, "Combined_consequences_ORF_status.csv"))
+write_csv(ORF_pair_summary, file.path(summ_dir, "Combined_ORF_pair_summary.csv"))
+write_csv(ORF_consequence_summary, file.path(summ_dir, "Combined_ORF_consequence_summary.csv"))
+```
+
+| Output file | Description |
+|---|---|
+| `Combined_consequences_ORF_status.csv` | Complete pairwise consequence annotations with ORF status for each isoform |
+| `Combined_ORF_pair_summary.csv` | Number and proportion of isoform pairs in each ORF status group |
+| `Combined_ORF_consequence_summary.csv` | Functional consequence frequencies stratified by ORF status and dataset |
+
+#### 5.5.4 Interpretation of ORF-stratified consequences
+
+Protein-related consequences identified in pairs containing only one annotated ORF may reflect the gain or loss of an annotated protein-coding region rather than alterations between two predicted protein products.
+
+Comparisons in which both isoforms contain annotated ORFs provide a more informative subset for investigating predicted alterations in protein domain content, intrinsically disordered regions, signal peptides, subcellular localisation and membrane topology.
+
+The presence of an annotated ORF does not necessarily indicate that the transcript is translated into a functional protein. Similarly, the absence of an annotated ORF does not establish that a transcript is non-coding.
+
+ORF stratification does not modify the original consequence classifications. Incomplete protein feature annotations should be considered when interpreting individual comparisons.
+
+Multiple isoform pairs may originate from the same gene and may share individual isoforms. Consequently, these comparisons are not necessarily statistically independent.
+
+### 5.6 Directionality of predicted functional consequences
+
+The preceding analyses quantify the frequency of predicted functional differences between isoforms but do not distinguish the direction of these changes.
+
+Directional consequence analysis uses the native pairwise consequence descriptions generated by `analyzeSwitchConsequences()`. These descriptions distinguish feature gains and losses, length increases and decreases, and other directional changes associated with isoform switching.
+
+#### 5.6.1 Verify comparison orientation
+
+Before interpreting consequence directionality, confirm that the isoform classified as upregulated exhibits increased relative usage in `condition_2`, whilst the downregulated isoform exhibits decreased relative usage.
+
+```r
+consequence_direction_all <- bind_rows(lapply(datasets$label, function(label) {
+  sw <- load_sw(file.path(hidden_dir, paste0("switchAnalyzeRlist_final_", label, ".RData")))
+
+  isoform_dIF <- sw$isoformFeatures %>%
+    as_tibble() %>%
+    select(isoform_id, condition_1, condition_2, dIF) %>%
+    distinct()
+
+  consequence_ORF_all %>%
+    filter(dataset == label) %>%
+    left_join(
+      isoform_dIF %>%
+        rename(isoformUpregulated = isoform_id, dIF_up = dIF),
+      by = c("isoformUpregulated", "condition_1", "condition_2")
+    ) %>%
+    left_join(
+      isoform_dIF %>%
+        rename(isoformDownregulated = isoform_id, dIF_down = dIF),
+      by = c("isoformDownregulated", "condition_1", "condition_2")
+    ) %>%
+    mutate(
+      orientation = case_when(
+        is.na(dIF_up) | is.na(dIF_down) ~ "Unresolved",
+        dIF_up > 0 & dIF_down < 0 ~ "Confirmed",
+        TRUE ~ "Unexpected"
+      )
+    )
+}))
+
+direction_qc <- consequence_direction_all %>%
+  distinct(dataset, condition_1, condition_2, gene_ref,
+           isoformUpregulated, isoformDownregulated,
+           dIF_up, dIF_down, orientation) %>%
+  count(dataset, condition_1, condition_2, orientation, name = "n_pairs")
+
+print(direction_qc, n = Inf, width = Inf)
+
+write_csv(direction_qc, file.path(summ_dir, "QC_consequence_direction.csv"))
+```
+
+Directional interpretation should proceed only after confirming the orientation of the assessed isoform pairs.
+
+```r
+stopifnot(all(consequence_direction_all$orientation == "Confirmed"))
+```
+
+#### 5.6.2 Identify native consequence descriptions
+
+Inspect the native consequence descriptions before grouping or interpreting directional changes.
+
+```r
+consequence_descriptions <- consequence_direction_all %>%
+  filter(isoformsDifferent == TRUE) %>%
+  count(featureCompared, switchConsequence, name = "n_consequences") %>%
+  arrange(featureCompared, desc(n_consequences))
+
+print(consequence_descriptions, n = Inf, width = Inf)
+
+write_csv(consequence_descriptions,
+  file.path(summ_dir, "Combined_consequence_descriptions.csv"))
+```
+
+Some consequence categories may identify a predicted difference without assigning a directional description. These assessments are retained and distinguished from consequences with an assigned direction.
+
+#### 5.6.3 Direction of annotated ORF availability
+
+For isoform pairs containing only one annotated ORF, determine whether the ORF-containing isoform exhibits increased or decreased relative usage in `condition_2`.
+
+```r
+ORF_direction_all <- consequence_direction_all %>%
+  distinct(dataset, condition_1, condition_2, gene_ref, gene_name,
+           isoformUpregulated, isoformDownregulated,
+           ORF_up, ORF_down, ORF_status, orientation) %>%
+  filter(ORF_status == "One isoform", orientation == "Confirmed") %>%
+  mutate(
+    ORF_direction = case_when(
+      ORF_up & !ORF_down ~ "Annotated ORF gain",
+      !ORF_up & ORF_down ~ "Annotated ORF loss",
+      TRUE ~ "Unresolved"
+    )
+  )
+
+ORF_direction_summary <- ORF_direction_all %>%
+  count(dataset, condition_1, condition_2, ORF_direction, name = "n_pairs") %>%
+  group_by(dataset, condition_1, condition_2) %>%
+  mutate(pct_pairs = round(100 * n_pairs / sum(n_pairs), 2)) %>%
+  ungroup()
+
+print(ORF_direction_summary, n = Inf, width = Inf)
+```
+
+Annotated ORF gain or loss refers to increased relative usage of an isoform with or without an annotated ORF, respectively. These classifications do not establish changes in protein abundance or translation.
+
+#### 5.6.4 Directionality of predicted functional consequences
+
+Summarise native consequence descriptions across all assessed isoform pairs exhibiting predicted differences.
+
+```r
+consequence_direction_summary <- consequence_direction_all %>%
+  filter(isoformsDifferent == TRUE, orientation == "Confirmed") %>%
+  mutate(consequence_direction = coalesce(
+    na_if(switchConsequence, ""), "Direction not assigned")) %>%
+  count(dataset, condition_1, condition_2, featureCompared,
+        consequence_direction, name = "n_consequences") %>%
+  group_by(dataset, condition_1, condition_2, featureCompared) %>%
+  mutate(
+    n_total_consequences = sum(n_consequences),
+    pct_consequences = round(100 * n_consequences / n_total_consequences, 2)
+  ) %>%
+  ungroup()
+
+print(consequence_direction_summary, n = Inf, width = Inf)
+```
+
+The denominator represents the number of detected differences within each consequence category, rather than the total number of evaluable isoform pairs.
+
+#### 5.6.5 Directionality stratified by ORF status
+
+Directional consequences are additionally stratified according to annotated ORF availability to distinguish feature gains and losses associated with differences in ORF availability from those occurring between two ORF-containing isoforms.
+
+```r
+consequence_direction_ORF_summary <- consequence_direction_all %>%
+  filter(isoformsDifferent == TRUE, orientation == "Confirmed") %>%
+  mutate(consequence_direction = coalesce(
+    na_if(switchConsequence, ""), "Direction not assigned")) %>%
+  count(dataset, condition_1, condition_2, ORF_status, featureCompared,
+        consequence_direction, name = "n_consequences") %>%
+  group_by(dataset, condition_1, condition_2, ORF_status, featureCompared) %>%
+  mutate(
+    n_total_consequences = sum(n_consequences),
+    pct_consequences = round(100 * n_consequences / n_total_consequences, 2)
+  ) %>%
+  ungroup()
+
+print(consequence_direction_ORF_summary, n = Inf, width = Inf)
+```
+
+#### 5.6.6 Export directional consequence results
+
+```r
+write_csv(consequence_direction_all,
+  file.path(summ_dir, "Combined_consequences_direction.csv"))
+write_csv(ORF_direction_all,
+  file.path(summ_dir, "Combined_ORF_direction_all.csv"))
+write_csv(ORF_direction_summary,
+  file.path(summ_dir, "Combined_ORF_direction_summary.csv"))
+write_csv(consequence_direction_summary,
+  file.path(summ_dir, "Combined_consequence_direction_summary.csv"))
+write_csv(consequence_direction_ORF_summary,
+  file.path(summ_dir, "Combined_consequence_direction_ORF_summary.csv"))
+```
+
+| Output file | Description |
+|---|---|
+| `QC_consequence_direction.csv` | Verification of isoform-pair comparison orientation |
+| `Combined_consequence_descriptions.csv` | Native consequence descriptions and frequencies |
+| `Combined_consequences_direction.csv` | Complete consequence annotations with dIF and ORF status |
+| `Combined_ORF_direction_all.csv` | Individual isoform pairs exhibiting annotated ORF gain or loss |
+| `Combined_ORF_direction_summary.csv` | Frequency of annotated ORF gain and loss per comparison |
+| `Combined_consequence_direction_summary.csv` | Directional consequence frequencies per category and comparison |
+| `Combined_consequence_direction_ORF_summary.csv` | Directional consequence frequencies stratified by ORF status |
+
+#### 5.6.7 Interpretation of directional consequences
+
+Directional consequences are interpreted relative to `condition_2` following confirmation of the comparison orientation.
+
+Feature gain or loss describes a predicted difference between isoforms exhibiting opposing changes in relative usage. These classifications do not necessarily indicate absolute changes in transcript or protein abundance.
+
+Consequences associated with differences in annotated ORF availability should be distinguished from predicted alterations between two ORF-containing isoforms.
+
+Native consequence descriptions are retained without imposing directional classifications on consequences for which directionality cannot be established.
+
+Directional consequence frequencies are descriptive. Multiple comparisons may originate from the same gene or share individual isoforms, and therefore are not necessarily statistically independent.
+
+# 6. Switch plot visualisation
+
+Customised switch plots are generated to visualise transcript structures, predicted functional annotations, gene expression, isoform expression and isoform usage. The native IsoformSwitchAnalyzeR plotting functions are modified locally to support three significance thresholds, individual replicate values and customisable condition colours.
+
+Native group means, 95% confidence intervals for expression and DTU adjusted p-values are retained. Optional gene-level DESeq2 adjusted p-values are imported for visualisation. These modifications affect visualisation only and do not alter differential transcript usage analysis or predicted functional consequences.
+
+### 6.1 Customise significance annotations
+
+The native IsoformSwitchAnalyzeR plotting function supports two significance thresholds. A local copy of `expressionAnalysisPlot()` is modified to support three significance thresholds.
+
+The comparison order displayed in the plot title is also modified to reflect the direction of differential isoform usage, expressed as condition 2 versus condition 1.
+
+```r
+library(IsoformSwitchAnalyzeR)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(readr)
+
+expressionAnalysisPlot_custom <- IsoformSwitchAnalyzeR:::expressionAnalysisPlot
+
+# Define customised significance evaluation
+evalSig_custom <- function(pValue, alphas) {
+  stopifnot(length(alphas) == 3, all(is.finite(alphas)),
+    all(alphas > 0 & alphas <= 1), all(diff(alphas) < 0))
+  vapply(pValue, function(x) {
+    if (is.na(x)) return("NA")
+    if (x < alphas[3]) return("***")
+    if (x < alphas[2]) return("**")
+    if (x < alphas[1]) return("*")
+    return("ns")
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Modify the native function body
+expression_body <- paste(deparse(body(expressionAnalysisPlot_custom)), collapse = "\n")
+old_validation <- "length\\(alphas\\)\\s*!=\\s*2"
+old_message <- "A vector of length 2 must be given to the argument 'alphas'"
+old_evalSig <- "(?s)evalSig\\s*<-\\s*function\\s*\\(pValue,\\s*alphas\\)\\s*\\{.*?return\\(sigLevel\\)\\s*\\}\\)\\s*\\}"
+
+# Ensure compatibility with the installed package version
+count_matches <- function(pattern, x) {
+  length(regmatches(x, gregexpr(pattern, x, perl = TRUE))[[1]])
+}
+stopifnot(
+  count_matches(old_validation, expression_body) == 1,
+  count_matches(old_message, expression_body) == 1,
+  count_matches(old_evalSig, expression_body) == 1
+)
+
+# Replace validation and significance evaluation
+expression_body <- sub(old_validation, "length(alphas) != 3", expression_body, perl = TRUE)
+expression_body <- sub(old_message,
+  "A vector of length 3 must be given to the argument 'alphas'",
+  expression_body, fixed = TRUE)
+expression_body <- sub(old_evalSig,
+  "evalSig <- evalSig_custom", expression_body, perl = TRUE)
+
+body(expressionAnalysisPlot_custom) <- parse(text = expression_body)[[1]]
+formals(expressionAnalysisPlot_custom)$alphas <- c(0.05, 0.01, 0.001)
+
+# Create a local environment retaining access to package functions
+plot_env <- new.env(parent = asNamespace("IsoformSwitchAnalyzeR"))
+plot_env$evalSig_custom <- evalSig_custom
+environment(expressionAnalysisPlot_custom) <- plot_env
+plot_env$expressionAnalysisPlot <- expressionAnalysisPlot_custom
+
+# Create customised switchPlot function
+switchPlot_custom <- IsoformSwitchAnalyzeR::switchPlot
+environment(switchPlot_custom) <- plot_env
+formals(switchPlot_custom)$alphas <- c(0.05, 0.01, 0.001)
+
+# Display comparison direction as condition 2 versus condition 1
+switch_body <- paste(deparse(body(switchPlot_custom)), collapse = "\n")
+switch_body <- sub(
+  '(label\\s*=\\s*paste\\("The isoform switch in ",\\s*geneName,\\s*" \\(",\\s*)condition1,\\s*" vs ",\\s*condition2',
+  '\\1condition2, " vs ", condition1',
+  switch_body, perl = TRUE
+)
+body(switchPlot_custom) <- parse(text = switch_body)[[1]]
+```
+
+The customised plotting function uses the following significance annotations:
+
+- ns: adjusted p-value ≥ 0.05
+- \*: adjusted p-value < 0.05
+- \*\*: adjusted p-value < 0.01
+- \*\*\*: adjusted p-value < 0.001
+
+Missing adjusted p-values remain unannotated. Significance thresholds used for visualisation are independent of the thresholds used to identify significant DTU genes.
+
+### 6.2 Reconstruct gene-level replicate expression
+
+Individual isoform TPMs and isoform fractions are retained within the `isoformRepExpression` and `isoformRepIF` components of the switchAnalyzeRlist object, respectively.
+
+As low-abundance isoforms may have been removed during prefiltering, summing retained isoform TPMs may underestimate the original gene-level expression.
+
+Gene-level replicate TPMs are therefore reconstructed by dividing the summed TPMs of retained isoforms by their summed isoform fractions:
+
+$$
+TPM_{gene,s} =
+\frac{\sum_{i \in R} TPM_{i,s}}
+{\sum_{i \in R} IF_{i,s}}
+$$
+
+where $R$ represents the retained isoforms of a gene and $s$ represents an individual sample.
+
+This approach approximates the original gene-level expression denominator, subject to rounding of the stored isoform fractions. Samples with zero summed retained isoform fraction cannot be reconstructed.
+
+```r
+get_gene_rep_expression <- function(sw, gene_ids) {
+  ids <- unique(sw$isoformFeatures$isoform_id[
+    sw$isoformFeatures$gene_id %in% gene_ids])
+  sw$isoformRepExpression %>%
+    filter(isoform_id %in% ids) %>%
+    pivot_longer(-isoform_id, names_to = "sampleID", values_to = "TPM") %>%
+    left_join(
+      sw$isoformRepIF %>%
+        filter(isoform_id %in% ids) %>%
+        pivot_longer(-isoform_id, names_to = "sampleID", values_to = "IF"),
+      by = c("isoform_id", "sampleID")
+    ) %>%
+    left_join(sw$designMatrix, by = "sampleID") %>%
+    group_by(sampleID, condition) %>%
+    summarise(
+      retained_TPM = sum(TPM),
+      retained_IF = sum(IF),
+      value = ifelse(retained_IF > 0, retained_TPM / retained_IF, NA_real_),
+      .groups = "drop"
+    )
+}
+```
+
+### 6.3 Customise expression panels and individual replicate values
+
+Individual replicate values are overlaid on the native expression and isoform usage plots. Gene-level replicate TPMs are reconstructed as described above, whilst isoform-level TPMs and isoform fractions are extracted directly from the switchAnalyzeRlist objects.
+
+Native means and 95% confidence intervals are retained for gene and isoform expression. Isoform usage is displayed as mean isoform fraction with individual replicate values.
+
+Reconstructed gene-level TPMs are automatically compared against the native means and standard errors of the mean (SEM) for each plotted gene. Gene-level replicate points are omitted if reconstruction is incomplete or exceeds the specified percentage error tolerance.
+
+Plot colours, font sizes, replicate point characteristics and output dimensions can be customised using the settings below.
+
+The reference condition is represented by open bars, whilst the comparison condition is represented by filled bars. Colours are assigned according to the dataset order defined earlier in the workflow.
+
+Output dimensions increase with the number of retained isoforms per gene to accommodate transcript structures, expression bars and transcript identifiers. The number of retained isoforms may exceed the number displayed following native isoform fraction filtering.
+
+```r
+# Define condition names
+# These must match the conditions in the switchAnalyzeRlist objects
+reference_condition <- "Control"
+comparison_condition <- "FRDA" # Change to the experimental condition name
+
+# Assign one colour per dataset
+# Modify the palette as required
+dataset_palette <- c("#33b100", "#FE6100", "#00B7C7", "#DC267F", "#FFB000")
+dataset_colours <- setNames(
+  rep(dataset_palette, length.out = nrow(datasets)),
+  datasets$label
+)
+
+# Customisable plotting settings
+switchplot_settings <- list(
+  condition_colours = setNames(
+    c("transparent", "#333333"),
+    c(reference_condition, comparison_condition)),
+  condition_outlines = setNames(
+    c("#333333", "#333333"),
+    c(reference_condition, comparison_condition)),
+  bar_linewidth = 0.6,
+  show_replicates = TRUE,
+  point_size = 1.6,
+  point_shape = 21,
+  point_fill = "white",
+  point_colour = "black",
+  point_stroke = 0.4,
+  jitter_width = 0.12,
+  jitter_seed = 123,
+  significance_gap = 0.05,
+  upper_padding = 0.12,
+  reconstruction_tolerance = 0.5,
+  transparent_background = TRUE,
+  axis_title_size = 14,
+  axis_text_size = 12,
+  strip_text_size = 14,
+  legend_title_size = 13,
+  legend_text_size = 12,
+  text_colour = "black",
+  min_width = 12,
+  min_height = 9,
+  base_width = 9,
+  base_height = 6,
+  width_per_isoform = 1,
+  height_per_isoform = 0.95
+)
+
+# Define common switch plot theme
+switchplot_theme <- function(settings = switchplot_settings) {
+  theme_bw(base_size = 12) +
+    theme(
+      text = element_text(colour = settings$text_colour),
+      axis.title = element_text(size = settings$axis_title_size),
+      axis.text = element_text(size = settings$axis_text_size, colour = settings$text_colour),
+      axis.title.x = element_blank(),
+      strip.text = element_text(size = settings$strip_text_size, colour = settings$text_colour),
+      legend.title = element_text(size = settings$legend_title_size),
+      legend.text = element_text(size = settings$legend_text_size),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_blank()
+    )
+}
+
+# Calculate dynamic output dimensions
+get_switchplot_dimensions <- function(sw, gene_id, settings = switchplot_settings) {
+  n_isoforms <- sw$isoformFeatures %>%
+    filter(gene_id == .env$gene_id) %>%
+    summarise(n = n_distinct(isoform_id)) %>%
+    pull(n)
+  list(
+    n_isoforms = n_isoforms,
+    width = max(settings$min_width,
+      settings$base_width + n_isoforms * settings$width_per_isoform),
+    height = max(settings$min_height,
+      settings$base_height + n_isoforms * settings$height_per_isoform)
+  )
+}
+
+# Automatically assign dataset-specific colours
+set_switchplot_colours <- function(label) {
+  stopifnot(label %in% names(dataset_colours))
+  colour <- unname(dataset_colours[label])
+  switchplot_settings$condition_colours <<- setNames(
+    c("transparent", colour),
+    c(reference_condition, comparison_condition))
+  switchplot_settings$condition_outlines <<- setNames(
+    c(colour, colour),
+    c(reference_condition, comparison_condition))
+}
+
+# Retain significance-customised native function
+expressionAnalysisPlot_base <- expressionAnalysisPlot_custom
+
+# Extract replicate-level values
+get_rep_data <- function(x, sw, ids) {
+  x %>%
+    filter(isoform_id %in% ids) %>%
+    pivot_longer(-isoform_id, names_to = "sampleID", values_to = "value") %>%
+    left_join(sw$designMatrix, by = "sampleID")
+}
+
+# Match labels to native plot formatting
+match_plot_labels <- function(x, reference) {
+  reference <- unique(as.character(reference))
+  reference[match(trimws(x), trimws(reference))]
+}
+
+# Validate reconstructed gene-level expression
+validate_gene_rep <- function(rep_data, sw, gene_id, tolerance = 0.5) {
+  native <- sw$isoformFeatures %>%
+    filter(gene_id == .env$gene_id) %>%
+    select(condition_1, condition_2, gene_value_1, gene_value_2,
+      gene_stderr_1, gene_stderr_2) %>%
+    distinct()
+  if (nrow(native) != 1) return(FALSE)
+  ref <- tibble(
+    condition = c(native$condition_1, native$condition_2),
+    mean_native = c(native$gene_value_1, native$gene_value_2),
+    SEM_native = c(native$gene_stderr_1, native$gene_stderr_2)
+  )
+  expected_n <- sw$designMatrix %>%
+    count(condition, name = "n_expected")
+  check <- rep_data %>%
+    group_by(condition) %>%
+    summarise(
+      n = n(),
+      n_valid = sum(is.finite(value)),
+      mean_reconstructed = mean(value),
+      SEM_reconstructed = sd(value) / sqrt(n),
+      .groups = "drop"
+    ) %>%
+    right_join(ref, by = "condition") %>%
+    left_join(expected_n, by = "condition") %>%
+    mutate(
+      mean_pct_error = 100 * abs(mean_reconstructed - mean_native) /
+        pmax(abs(mean_native), 1e-8),
+      SEM_pct_error = 100 * abs(SEM_reconstructed - SEM_native) /
+        pmax(abs(SEM_native), 1e-8)
+    )
+  isTRUE(nrow(check) == 2 &&
+    all(check$n == check$n_expected) &&
+    all(check$n_valid == check$n_expected) &&
+    all(is.finite(check$mean_pct_error)) &&
+    all(is.finite(check$SEM_pct_error)) &&
+    all(check$mean_pct_error <= tolerance) &&
+    all(check$SEM_pct_error <= tolerance))
+}
+
+# Adjust significance annotation positions and y-axis limits
+adjust_plot_height <- function(p, rep_data, settings) {
+  built <- ggplot_build(p)
+  y_values <- unlist(lapply(built$data, function(x) {
+    unlist(x[intersect(c("y", "ymax", "yend"), names(x))])
+  }))
+  ymax <- max(c(y_values, rep_data$value, 0.001), na.rm = TRUE)
+  bracket_y <- ymax * (1 + settings$significance_gap)
+  for (i in seq_along(p$layers)) {
+    layer <- p$layers[[i]]
+    if ((inherits(layer$geom, "GeomText") ||
+         inherits(layer$geom, "GeomSegment")) &&
+        is.data.frame(layer$data)) {
+      for (nm in intersect(c("sigLevelPos", "ymax"), names(layer$data))) {
+        layer$data[[nm]] <- bracket_y
+      }
+      p$layers[[i]] <- layer
+    }
+  }
+  p$coordinates <- coord_cartesian(
+    ylim = c(0, bracket_y * (1 + settings$upper_padding)),
+    expand = FALSE
+  )
+  p
+}
+
+# Apply common expression panel styling
+style_expression_plot <- function(p, y_label, settings) {
+  condition_levels <- levels(p$data$Condition)
+  if (is.null(condition_levels)) {
+    condition_levels <- unique(as.character(p$data$Condition))
+  }
+
+  # Assign condition-specific fills and outlines
+  fills <- setNames(
+    settings$condition_colours[trimws(condition_levels)],
+    condition_levels)
+  outlines <- setNames(
+    settings$condition_outlines[trimws(condition_levels)],
+    condition_levels)
+  stopifnot(!anyNA(fills), !anyNA(outlines))
+
+  # Remove existing fill and colour scales
+  p$scales$scales <- Filter(function(s) {
+    !any(c("fill", "colour") %in% s$aesthetics)
+  }, p$scales$scales)
+
+  # Apply coloured outlines to bar layers only
+  for (i in seq_along(p$layers)) {
+    if (inherits(p$layers[[i]]$geom, "GeomBar") ||
+        inherits(p$layers[[i]]$geom, "GeomCol")) {
+      p$layers[[i]]$mapping$colour <- aes(colour = Condition)$colour
+      p$layers[[i]]$aes_params$colour <- NULL
+      p$layers[[i]]$aes_params$linewidth <- settings$bar_linewidth
+    }
+  }
+
+  p <- p +
+    scale_fill_manual(values = fills, name = "Condition") +
+    scale_colour_manual(values = outlines, name = "Condition") +
+    labs(x = NULL, y = y_label) +
+    theme(
+      text = element_text(colour = settings$text_colour),
+      axis.title.x = element_blank(),
+      axis.title.y = element_text(size = settings$axis_title_size, colour = settings$text_colour),
+      axis.text.x = element_text(size = settings$axis_text_size, colour = settings$text_colour),
+      axis.text.y = element_text(size = settings$axis_text_size, colour = settings$text_colour),
+      strip.text = element_text(size = settings$strip_text_size, colour = settings$text_colour),
+      strip.background = element_blank(),
+      legend.title = element_text(size = settings$legend_title_size, colour = settings$text_colour),
+      legend.text = element_text(size = settings$legend_text_size, colour = settings$text_colour),
+      panel.grid.major = element_blank(),
+      panel.grid.minor = element_blank(),
+      panel.border = element_blank(),
+      axis.line = element_line(colour = "black", linewidth = 0.6)
+    )
+
+  # Wrap panel headings
+  p <- p + facet_grid(. ~ Analyis, labeller = labeller(
+    Analyis = function(x) gsub(" ", "\n", x)
+  ))
+
+  # Apply transparent backgrounds
+  if (settings$transparent_background) {
+    p <- p + theme(
+      plot.background = element_rect(fill = "transparent", colour = NA),
+      panel.background = element_rect(fill = "transparent", colour = NA),
+      legend.background = element_rect(fill = "transparent", colour = NA),
+      legend.key = element_rect(fill = "transparent", colour = NA)
+    )
+  }
+  p
+}
+
+# Add replicate points to isoform expression and usage panels
+add_isoform_points <- function(p, rep_data, settings) {
+  rep_data$Condition <- match_plot_labels(rep_data$condition, p$data$Condition)
+  rep_data$isoform_id <- match_plot_labels(rep_data$isoform_id, p$data$isoform_id)
+  rep_data$Condition <- factor(rep_data$Condition, levels = levels(p$data$Condition))
+  rep_data$Analyis <- unique(as.character(p$data$Analyis))[1]
+  rep_data <- rep_data %>%
+    filter(!is.na(Condition), !is.na(isoform_id), is.finite(value))
+
+  p <- adjust_plot_height(p, rep_data, settings)
+
+  p + geom_point(
+    data = rep_data,
+    aes(x = isoform_id, y = value, group = Condition),
+    inherit.aes = FALSE,
+    shape = settings$point_shape,
+    fill = settings$point_fill,
+    colour = settings$point_colour,
+    size = settings$point_size,
+    stroke = settings$point_stroke,
+    position = position_jitterdodge(
+      jitter.width = settings$jitter_width,
+      jitter.height = 0,
+      dodge.width = 0.9,
+      seed = settings$jitter_seed
+    ),
+    show.legend = FALSE
+  )
+}
+
+# Extend native expression plotting function
+expressionAnalysisPlot_replicates <- function(switchAnalyzeRlist, ...) {
+  sw <- switchAnalyzeRlist
+  args <- list(...)
+  settings <- switchplot_settings
+  if (isTRUE(args$logYaxis) && settings$show_replicates) {
+    stop("Replicate overlays currently support linear axes only.")
+  }
+  plots <- expressionAnalysisPlot_base(switchAnalyzeRlist = sw, ...)
+
+  # Apply expression panel colours and axis labels
+  plots$gene_expression <- style_expression_plot(
+    plots$gene_expression, "Gene expression (TPM)", settings)
+  plots$isoform_expression <- style_expression_plot(
+    plots$isoform_expression, "Isoform expression (TPM)", settings)
+  plots$isoform_usage <- style_expression_plot(
+    plots$isoform_usage, "Isoform fraction (IF)", settings)
+  if (!settings$show_replicates) return(plots)
+
+  # Identify plotted isoforms and corresponding gene
+  plotted_ids <- trimws(as.character(plots$isoformsAnalyzed))
+  gene_ids <- unique(sw$isoformFeatures$gene_id[
+    sw$isoformFeatures$isoform_id %in% plotted_ids])
+  stopifnot(length(gene_ids) == 1)
+
+  # Retrieve individual replicate values
+  gene_rep <- get_gene_rep_expression(sw, gene_ids)
+  iso_rep <- get_rep_data(sw$isoformRepExpression, sw, plotted_ids)
+  IF_rep <- get_rep_data(sw$isoformRepIF, sw, plotted_ids)
+
+  # Restrict replicate data to plotted conditions
+  plotted_conditions <- trimws(as.character(
+    unique(plots$gene_expression$data$Condition)))
+  gene_rep <- gene_rep %>% filter(condition %in% plotted_conditions)
+  iso_rep <- iso_rep %>% filter(condition %in% plotted_conditions)
+  IF_rep <- IF_rep %>% filter(condition %in% plotted_conditions)
+
+  # Gene expression panel
+  p <- plots$gene_expression
+  if (validate_gene_rep(gene_rep, sw, gene_ids,
+                        tolerance = settings$reconstruction_tolerance)) {
+    gene_rep$Condition <- match_plot_labels(gene_rep$condition, p$data$Condition)
+    gene_rep$Condition <- factor(gene_rep$Condition, levels = levels(p$data$Condition))
+    gene_rep$Analyis <- unique(as.character(p$data$Analyis))[1]
+    plots$gene_expression <- adjust_plot_height(p, gene_rep, settings) +
+      geom_point(
+        data = gene_rep,
+        aes(x = Condition, y = value),
+        inherit.aes = FALSE,
+        shape = settings$point_shape,
+        fill = settings$point_fill,
+        colour = settings$point_colour,
+        size = settings$point_size,
+        stroke = settings$point_stroke,
+        position = position_jitter(
+          width = settings$jitter_width,
+          height = 0,
+          seed = settings$jitter_seed
+        ),
+        show.legend = FALSE
+      )
+  } else {
+    warning("Gene-level replicate reconstruction failed validation for ",
+      gene_ids, ". Gene replicate points omitted.")
+  }
+
+  # Isoform expression and usage panels
+  plots$isoform_expression <- add_isoform_points(
+    plots$isoform_expression, iso_rep, settings)
+  plots$isoform_usage <- add_isoform_points(
+    plots$isoform_usage, IF_rep, settings)
+  return(plots)
+}
+
+# Integrate replicate overlays into customised switchPlot
+plot_env$expressionAnalysisPlot <- expressionAnalysisPlot_replicates
+```
+
+### 6.4 Integrate DESeq2 gene-level results (optional)
+
+Gene-level adjusted p-values from existing DESeq2 analyses can optionally be integrated into the switch plots. Ensembl gene identifiers are recovered using the transcript-to-gene mapping used during tximport.
+
+Set `ADD_DESEQ2` to `TRUE` to include gene-level differential expression significance annotations, or `FALSE` to retain the original gene expression significance information.
+
+The DESeq2 results must correspond to the same samples and comparisons used for differential transcript usage analysis.
+
+The input directory should contain:
+
+- One DESeq2 RDS file containing all tested genes per dataset, named `DESEQ2_res_<dataset_label>_...all_genes.rds`.
+- The original `tx2gene.tsv` file containing `transcript_id` and `gene_id` columns.
+
+Original adjusted p-values are retained without recalculation. Missing adjusted p-values remain unannotated. Differential transcript expression is not tested here, and isoform expression remains descriptive unless corresponding statistical results are already available in the switchAnalyzeRlist object.
+
+The imported DESeq2 adjusted p-values are added to temporary objects for visualisation only. The original saved switchAnalyzeRlist objects remain unchanged.
+
+```r
+ADD_DESEQ2 <- FALSE
+deseq_dir <- file.path(results_dir, "DESEQ2_results_rdata")
+
+strip_version <- function(x) sub("\\.[0-9]+$", "", x)
+
+# Import transcript-to-gene mapping
+if (ADD_DESEQ2) {
+  transcript_gene_map <- read_tsv(
+    file.path(deseq_dir, "tx2gene.tsv"), show_col_types = FALSE) %>%
+    transmute(
+      isoform_id = strip_version(transcript_id),
+      ensembl_gene_id = strip_version(gene_id)
+    ) %>%
+    filter(!is.na(ensembl_gene_id), nzchar(ensembl_gene_id)) %>%
+    distinct()
+}
+
+# Integrate original DESeq2 adjusted p-values
+integrate_DESeq2 <- function(sw, label) {
+  if (!ADD_DESEQ2) return(sw)
+  files <- list.files(deseq_dir, pattern = "all_genes\\.rds$", full.names = TRUE)
+  file <- files[startsWith(basename(files), paste0("DESEQ2_res_", label, "_"))]
+  if (length(file) != 1) stop("Expected one DESeq2 file for ", label)
+
+  de <- readRDS(file) %>%
+    as.data.frame() %>%
+    tibble::rownames_to_column("ensembl_gene_id") %>%
+    transmute(ensembl_gene_id = strip_version(ensembl_gene_id), padj)
+  stopifnot(!anyDuplicated(de$ensembl_gene_id))
+
+  # Recover Ensembl gene identifiers
+  mapping <- sw$isoformFeatures %>%
+    as_tibble() %>%
+    select(isoform_id, gene_id) %>%
+    distinct() %>%
+    mutate(isoform_id = strip_version(isoform_id)) %>%
+    left_join(transcript_gene_map, by = "isoform_id") %>%
+    select(gene_id, ensembl_gene_id) %>%
+    distinct()
+
+  # Exclude incomplete or ambiguous gene mappings
+  mapping <- mapping %>%
+    group_by(gene_id) %>%
+    filter(n() == 1, !is.na(ensembl_gene_id)) %>%
+    ungroup()
+
+  # Populate native gene expression significance column
+  gene_DE <- left_join(mapping, de, by = "ensembl_gene_id")
+  sw$isoformFeatures$gene_q_value <- gene_DE$padj[
+    match(sw$isoformFeatures$gene_id, gene_DE$gene_id)]
+
+  if (anyNA(sw$isoformFeatures$gene_q_value)) {
+    warning("Some gene-level adjusted p-values unavailable for ", label)
+  }
+  sw
+}
+```
+
+### 6.5 Visualise an individual isoform switch
+
+A representative gene containing at least one significantly differentially used isoform is automatically selected from the first dataset to demonstrate the customised switch plot functionality.
+
+The dataset index or gene identifier can be modified to visualise other genes of interest.
+
+```r
+# Select dataset
+label <- datasets$label[1]
+alpha <- datasets$alpha[1]
+dIF <- datasets$dIF[1]
+
+# Assign dataset-specific colours
+set_switchplot_colours(label)
+
+# Load final switchAnalyzeRlist object
+sw <- load_sw(file.path(hidden_dir, paste0("switchAnalyzeRlist_final_", label, ".RData")))
+sw <- integrate_DESeq2(sw, label)
+
+# Identify significant DTU genes
+example_genes <- sw$isoformFeatures %>%
+  filter(
+    !is.na(isoform_switch_q_value),
+    isoform_switch_q_value < .env$alpha,
+    abs(dIF) >= .env$dIF
+  ) %>%
+  select(gene_id, gene_name) %>%
+  distinct(gene_id, .keep_all = TRUE) %>%
+  filter(!is.na(gene_id), nzchar(gene_id))
+
+# Select an example gene
+stopifnot(nrow(example_genes) > 0)
+example_gene <- example_genes$gene_id[1]
+
+message("Example dataset: ", label)
+message("Example gene: ", example_gene)
+
+# Generate customised switch plot
+switchPlot_custom(sw, gene = example_gene,
+  alphas = c(0.05, 0.01, 0.001),
+  dIFcutoff = dIF,
+  plotTopology = TRUE,
+  addErrorbars = TRUE,
+  logYaxis = FALSE,
+  localTheme = switchplot_theme(),
+  additionalArguments = list(
+    confidenceIntervalErrorbars = TRUE,
+    confidenceInterval = 0.95
+  ))
+```
+
+### 6.6 Generate switch plots for all significant DTU genes
+
+Switch plots are generated for all genes containing at least one significantly differentially used isoform, irrespective of whether predicted functional consequences were identified.
+
+Gene identifiers are used for plotting to retain genes without assigned gene names and avoid ambiguity arising from duplicated gene names.
+
+Plots are exported as individual SVG files with transparent backgrounds. Plot dimensions are automatically calculated according to the number of retained isoforms per gene, whilst font sizes and other graphical characteristics remain consistent.
+
+Existing plots are skipped unless `FORCE_PLOTS` is set to `TRUE`. A summary of successful, skipped and failed plot generation attempts is exported.
+
+```r
+FORCE_PLOTS <- FALSE
+out_dir <- file.path(results_dir, "sig_DTU_switchplots_final_custom")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+safe_name <- function(x) gsub("[^A-Za-z0-9_.-]+", "_", x)
+plot_summary <- list()
+
+for (i in seq_len(nrow(datasets))) {
+  label <- datasets$label[i]
+  alpha <- datasets$alpha[i]
+  dIF <- datasets$dIF[i]
+  set_switchplot_colours(label)
+  path <- file.path(hidden_dir, paste0("switchAnalyzeRlist_final_", label, ".RData"))
+
+  if (!file.exists(path)) {
+    warning("Missing final object: ", label)
+    next
+  }
+
+  sw <- integrate_DESeq2(load_sw(path), label)
+
+  # Identify genes containing significant DTU isoforms
+  genes <- sw$isoformFeatures %>%
+    filter(
+      !is.na(isoform_switch_q_value),
+      isoform_switch_q_value < .env$alpha,
+      abs(dIF) >= .env$dIF
+    ) %>%
+    select(gene_id, gene_name) %>%
+    distinct(gene_id, .keep_all = TRUE) %>%
+    filter(!is.na(gene_id), nzchar(gene_id)) %>%
+    mutate(
+      plot_name = ifelse(is.na(gene_name) | !nzchar(gene_name),
+        gene_id, gene_name),
+      file_gene = ifelse(plot_name == gene_id,
+        gene_id, paste0(plot_name, "__", gene_id))
+    )
+
+  n_success <- 0
+  n_skipped <- 0
+  n_failed <- 0
+  message("\nDataset: ", label, " | Genes to plot: ", nrow(genes))
+
+  for (j in seq_len(nrow(genes))) {
+    g <- genes$gene_id[j]
+    g_name <- genes$plot_name[j]
+    fn <- file.path(out_dir, paste0(
+      "switchplot__", safe_name(label), "__",
+      safe_name(genes$file_gene[j]), "__final_custom.svg"))
+
+    if (!FORCE_PLOTS && file.exists(fn)) {
+      n_skipped <- n_skipped + 1
+      next
+    }
+
+    # Calculate dynamic plot dimensions
+    dims <- get_switchplot_dimensions(sw, g)
+
+    message("[", j, "/", nrow(genes), "] ", label, " / ", g_name,
+      " | Isoforms: ", dims$n_isoforms,
+      " | Dimensions: ", round(dims$width, 1), " x ",
+      round(dims$height, 1), " inches")
+
+    # Open SVG graphics device
+    svg(fn, width = dims$width, height = dims$height, bg = "transparent")
+
+    # Generate customised switch plot
+    res <- tryCatch({
+      switchPlot_custom(sw, gene = g,
+        alphas = c(0.05, 0.01, 0.001),
+        dIFcutoff = dIF,
+        plotTopology = TRUE,
+        addErrorbars = TRUE,
+        logYaxis = FALSE,
+        localTheme = switchplot_theme(),
+        additionalArguments = list(
+          confidenceIntervalErrorbars = TRUE,
+          confidenceInterval = 0.95
+        ))
+      TRUE
+    }, error = function(e) {
+      warning("Plot failed for ", label, " / ", g_name,
+        ": ", conditionMessage(e))
+      FALSE
+    }, finally = dev.off())
+
+    if (res) {
+      n_success <- n_success + 1
+    } else {
+      unlink(fn)
+      n_failed <- n_failed + 1
+    }
+  }
+
+  plot_summary[[label]] <- tibble(
+    dataset = label,
+    n_genes = nrow(genes),
+    n_generated = n_success,
+    n_skipped = n_skipped,
+    n_failed = n_failed
+  )
+
+  message("Completed: ", label,
+    " | Generated: ", n_success,
+    " | Skipped: ", n_skipped,
+    " | Failed: ", n_failed)
+  gc()
+}
+
+# Summarise switch plot generation
+plot_summary <- bind_rows(plot_summary)
+print(plot_summary, n = Inf)
+write_csv(plot_summary, file.path(summ_dir, "Switchplot_generation_summary.csv"))
+```
+
+## 7. Additional Summary Visualisations
+
+Load a selected final switch object to inspect overall switching results and predicted functional consequence distributions.
+
+```r
+label <- "Maddock_LMN_FA2" # Change to the desired dataset
+sw <- load_sw(file.path(hidden_dir,
+  paste0("switchAnalyzeRlist_final_", label, ".RData")))
+
+switchSummaryPlot(sw)
+summary_df <- extractSwitchSummary(sw)
+head(summary_df)
+
+extractConsequenceSummary(sw, plot = TRUE)
+cons_df <- extractConsequenceSummary(sw, plot = FALSE)
+head(cons_df)
+```
+
+The native summary visualisations should be interpreted alongside the exported pairwise consequence summaries, particularly when consequence categories differ in their evaluable denominators.
+
+## 8. Suggested Downstream Analyses
+
+- Quantify significant switching genes and isoforms per comparison, using Part 1 DTU results as the reference denominator.
+- Quantify the proportion of assessed genes and isoform pairs exhibiting predicted functional consequences.
+- Summarise consequence categories using category-specific evaluable denominators.
+- Stratify protein-related consequences according to whether neither, one or both compared isoforms contain an annotated ORF.
+- Distinguish annotated ORF gain or loss from predicted differences between two ORF-containing isoforms.
+- Summarise consequence direction (gain/loss) using actual pairwise consequence annotations rather than the presence of individual isoform features.
+- Compare recurrent switching genes and exact transcript identifiers across cell types and donor backgrounds, including concordance of dIF direction.
+- Compare DTU with differential gene expression to distinguish changes in relative isoform usage from changes in overall gene abundance.
+- Compare DTU with MAJIQ local splicing events, accounting for differences in their units of analysis and significance thresholds.
+- Perform pathway enrichment using an appropriate tested-gene background.
+- Prioritise candidate switches for experimental validation using effect size, expression, annotation coverage, biological relevance and predicted consequences.

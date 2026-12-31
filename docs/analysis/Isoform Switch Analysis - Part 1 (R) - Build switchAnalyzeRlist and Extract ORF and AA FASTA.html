@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.27">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA – Protocols and Analysis</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-985aa47af68dae11cd4d235c71fb941e.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-43d6181da9e8f544b906613e54f43258.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">Protocols and Analysis</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-lab-work" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Lab Work</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-lab-work">    
+        <li>
+    <a class="dropdown-item" href="../lab-work/Immunocytochemistry.html">
+ <span class="dropdown-text">Immunocytochemistry</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-analysis" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Analysis</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-analysis">    
+        <li>
+    <a class="dropdown-item" href="https://marniemaddock.github.io/gadi-rnaseq-pipeline/">
+ <span class="dropdown-text">RNA-seq Analysis (HPC nfcore/rnaseq pipeline)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA.html">
+ <span class="dropdown-text">Differential Transcript Usage (Isoform Switching) - Part 1 (R)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Isoform Switch Analysis - Part 2 (Ubuntu) - External Protein Predictions.html">
+ <span class="dropdown-text">Differential Transcript Usage (Isoform Switching) - Part 2 (Ubuntu)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Isoform Switch Analysis - Part 3 (R) - DTU Analysis and Visualisation.html">
+ <span class="dropdown-text">Differential Transcript Usage (Isoform Switching) - Part 3 (R)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/MAJIQ - Alternative Splicing Analysis.html">
+ <span class="dropdown-text">Alternative Splicing Analysis - MAJIQ</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Proteomics Processing and Analysis.html">
+ <span class="dropdown-text">Proteomics Processing and Analysis - MaxQuant</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-fiji-macros" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">FIJI Macros</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-fiji-macros">    
+        <li>
+    <a class="dropdown-item" href="https://marniemaddock.github.io/FIJI-macro-tutorial/FIJI-macro-tutorial.html">
+ <span class="dropdown-text">How to Make a FIJI Macro Tutorial</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Lif-to-Tif">
+ <span class="dropdown-text">Convert LIF to TIF</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Image-Filename-Randomiser">
+ <span class="dropdown-text">Image Filename Randomiser</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Neuron_Confluence">
+ <span class="dropdown-text">Neuron Confluency (Incucyte Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Neurite-Analysis-NeuronJ">
+ <span class="dropdown-text">Neurite Outgrowth Analysis</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Double-Positive-Nuclei">
+ <span class="dropdown-text">Double Positive Nuclei (Fluorescence Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Double-Positive-Nuclei-With-Checks">
+ <span class="dropdown-text">Double Positive Nuclei - with checks/pauses (Fluorescence Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Double-Triple-Positive-Nuclei-With-Checks">
+ <span class="dropdown-text">Double and Triple Positive Nuclei - with checks/pauses (Fluorescence Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/MitochondrialMorphology">
+ <span class="dropdown-text">Mitochondrial Morphology</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/MitoFlux-Crossing-Counter">
+ <span class="dropdown-text">Mitochondrial Flux</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Mito-Velocity-KymoAnalyzer">
+ <span class="dropdown-text">Mitochondrial Velocity (Modified KymoAnalyzer)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Mito-Density-Distribution-Spacing-Within-Neurite">
+ <span class="dropdown-text">Mitochondrial Density and Distribution Within Neurites</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Neurite-Beading-Analysis-Macro">
+ <span class="dropdown-text">Neurite Beading Analysis</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Mito-Labelling-GroundTruth">
+ <span class="dropdown-text">Mitochondrial Morphology Annotation for Ground Truth Dataset Generation</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-software" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Software</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-software">    
+        <li>
+    <a class="dropdown-item" href="../software/mitoclassify.html">
+ <span class="dropdown-text">MitoClassify</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../software/prontopcr.html">
+ <span class="dropdown-text">ProntoPCR</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../software/FRDAatlas.html">
+ <span class="dropdown-text">FRDA Transcriptomic Atlas</span></a>
+  </li>  
+    </ul>
+  </li>
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/MarnieMaddock/Public-Protocols"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview">Overview</a></li>
+  <li><a href="#isoformswitchanalyzer" id="toc-isoformswitchanalyzer" class="nav-link" data-scroll-target="#isoformswitchanalyzer">IsoformSwitchAnalyzeR</a></li>
+  <li><a href="#required-inputs" id="toc-required-inputs" class="nav-link" data-scroll-target="#required-inputs">Required Inputs</a></li>
+  <li><a href="#system-requirements-and-environment" id="toc-system-requirements-and-environment" class="nav-link" data-scroll-target="#system-requirements-and-environment">System Requirements and Environment</a></li>
+  <li><a href="#how-the-analysis-is-structured" id="toc-how-the-analysis-is-structured" class="nav-link" data-scroll-target="#how-the-analysis-is-structured">How the Analysis Is Structured</a>
+  <ul class="collapse">
+  <li><a href="#part-1-r-build-the-analysis-object-and-extract-orfs" id="toc-part-1-r-build-the-analysis-object-and-extract-orfs" class="nav-link" data-scroll-target="#part-1-r-build-the-analysis-object-and-extract-orfs"><strong>Part 1 – R: Build the Analysis Object and Extract ORFs</strong></a></li>
+  <li><a href="#part-2-ubuntulinux-external-protein-predictions" id="toc-part-2-ubuntulinux-external-protein-predictions" class="nav-link" data-scroll-target="#part-2-ubuntulinux-external-protein-predictions"><strong>Part 2 – Ubuntu/Linux: External Protein Predictions</strong></a></li>
+  <li><a href="#part-3-r-integrate-predictions-and-perform-consequence-analysis" id="toc-part-3-r-integrate-predictions-and-perform-consequence-analysis" class="nav-link" data-scroll-target="#part-3-r-integrate-predictions-and-perform-consequence-analysis"><strong>Part 3 – R: Integrate Predictions and Perform Consequence Analysis</strong></a></li>
+  </ul></li>
+  <li><a href="#r-analysis---part-1" id="toc-r-analysis---part-1" class="nav-link" data-scroll-target="#r-analysis---part-1">R Analysis - Part 1</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/MarnieMaddock/Public-Protocols/blob/main/analysis/Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/MarnieMaddock/Public-Protocols/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="overview" class="level2">
+<h2 class="anchored" data-anchor-id="overview">Overview</h2>
+<p>Differential transcript usage (DTU) analysis investigates how different transcript isoforms of the same gene vary in their relative expression between experimental conditions. While traditional differential expression (DE) analysis identifies genes that change in overall expression, DTU detects isoform switches — cases where one transcript isoform becomes more (or less) dominant than another, even if total gene expression remains constant.</p>
+<p>This level of analysis provides crucial insight into post-transcriptional regulation and functional diversity, revealing how alternative splicing, promoter usage, or polyadenylation might alter a protein’s structure or localisation.</p>
+</section>
+<section id="isoformswitchanalyzer" class="level2">
+<h2 class="anchored" data-anchor-id="isoformswitchanalyzer">IsoformSwitchAnalyzeR</h2>
+<p>IsoformSwitchAnalyzeR is an R package designed to perform end-to-end DTU analysis and to predict the functional consequences of isoform switching. It integrates transcript-level expression data (from Salmon, Kallisto, or nf-core RNA-seq pipelines) with a range of external annotation tools to evaluate how isoform shifts may affect coding potential, protein domains, subcellular localization, or nonsense-mediated decay (NMD) sensitivity.</p>
+<p>The package works by:</p>
+<ol type="1">
+<li>Importing transcript-level quantifications and experimental metadata.</li>
+<li>Detecting differential isoform usage using DEXSeq.</li>
+<li>Extracting open reading frames (ORFs) and amino-acid sequences for each isoform.</li>
+<li>Integrating predictions from external tools such as CPAT, PfamScan, SignalP6, DeepLoc2, DeepTMHMM, and NetSurfP2.</li>
+<li>Evaluating whether switching events result in functional changes (e.g., gain/loss of a domain or signal peptide).</li>
+</ol>
+<p>Together, these analyses move beyond identifying which genes change to exploring how isoform switching might alter protein function.</p>
+</section>
+<section id="required-inputs" class="level2">
+<h2 class="anchored" data-anchor-id="required-inputs">Required Inputs</h2>
+<p>IsoformSwitchAnalyzeR requires three categories of inputs:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Input type</th>
+<th>Description</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>1. Transcript-level quantification</strong></td>
+<td>Raw counts and TPMs for each transcript, typically merged into RDS objects (<code>Combined_transcript_counts.rds</code>, <code>Combined_transcript_TPM.rds</code>).</td>
+<td>Generated by <strong>nf-core/rnaseq</strong>, <strong>Salmon</strong>, or <strong>Kallisto</strong> quantifications.</td>
+</tr>
+<tr class="even">
+<td><strong>2. Metadata</strong></td>
+<td>Experimental design file (<code>metadata.csv</code>) describing sample IDs, conditions, replicates, and study identifiers.</td>
+<td>Created manually based on your RNA-seq setup or merged metadata across datasets.</td>
+</tr>
+<tr class="odd">
+<td><strong>3. Reference annotation</strong></td>
+<td>Ensembl GTF and transcript FASTA files (<code>Homo_sapiens.GRCh38.113.gtf.gz</code>, <code>Homo_sapiens.GRCh38.cdna.all.fa.gz</code>, <code>Homo_sapiens.GRCh38.ncrna.fa.gz</code>).</td>
+<td>Download from <a href="https://ftp.ensembl.org/pub/">Ensembl FTP</a> — release must match the genome annotation version used for quantification through nf-core/rnaseq.</td>
+</tr>
+</tbody>
+</table>
+<p>These resources are used to construct the <code>switchAnalyzeRlist</code>, link transcripts to their genes, and generate ORF and protein FASTA files for downstream predictions.</p>
+</section>
+<section id="system-requirements-and-environment" class="level2">
+<h2 class="anchored" data-anchor-id="system-requirements-and-environment">System Requirements and Environment</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 30%">
+<col style="width: 21%">
+<col style="width: 47%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Environment</th>
+<th>Purpose</th>
+<th>Typical Requirements</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>R environment</strong></td>
+<td>Runs IsoformSwitchAnalyzeR for DTU testing, sequence extraction, and consequence integration.</td>
+<td>R ≥ 4.2, ≥16 GB RAM, packages: <code>IsoformSwitchAnalyzeR</code>, <code>dplyr</code>, <code>readr</code>, <code>stringr</code>, <code>BiocParallel</code>, <code>BSgenome.Hsapiens.NCBI.GRCh38</code>.</td>
+</tr>
+<tr class="even">
+<td><strong>Ubuntu/Linux environment</strong></td>
+<td>Runs command-line prediction tools that generate protein feature annotations.</td>
+<td>Linux system or HPC access; conda/mamba-managed tools (DeepLoc2, DeepTMHMM, SignalP6, CPAT, PfamScan).</td>
+</tr>
+<tr class="odd">
+<td><strong>Hardware</strong></td>
+<td></td>
+<td>≥16 GB RAM, multiple CPU cores (DTU parallelization supported via BiocParallel). Deeploc2 requires 32 GB RAM, all others work with 16 GB.</td>
+</tr>
+</tbody>
+</table>
+<hr>
+</section>
+<section id="how-the-analysis-is-structured" class="level2">
+<h2 class="anchored" data-anchor-id="how-the-analysis-is-structured">How the Analysis Is Structured</h2>
+<p>Because IsoformSwitchAnalyzeR relies on external protein predictions, the complete workflow is divided into <strong>three stages</strong>:</p>
+<section id="part-1-r-build-the-analysis-object-and-extract-orfs" class="level3">
+<h3 class="anchored" data-anchor-id="part-1-r-build-the-analysis-object-and-extract-orfs"><strong>Part 1 – R: Build the Analysis Object and Extract ORFs</strong></h3>
+<ul>
+<li>Import transcript-level count and TPM data along with metadata.<br>
+</li>
+<li>Build the <code>switchAnalyzeRlist</code>, pre-filter lowly expressed isoforms, and run DTU testing via DEXSeq.<br>
+</li>
+<li>Export nucleotide and amino-acid FASTA files for each dataset using <code>extractSequence()</code>.<br>
+These FASTA files form the input for Part 2.</li>
+</ul>
+<hr>
+</section>
+<section id="part-2-ubuntulinux-external-protein-predictions" class="level3">
+<h3 class="anchored" data-anchor-id="part-2-ubuntulinux-external-protein-predictions"><strong>Part 2 – Ubuntu/Linux: External Protein Predictions</strong></h3>
+<ul>
+<li>Run prediction tools such as <strong>DeepLoc2</strong>, <strong>DeepTMHMM</strong>, <strong>SignalP6</strong>, <strong>NetSurfP2</strong>, <strong>CPAT</strong>, and <strong>PfamScan</strong> on the amino-acid FASTA files from Part 1.<br>
+</li>
+<li>Each tool predicts distinct features:
+<ul>
+<li><em>DeepLoc2</em> → subcellular localization<br>
+</li>
+<li><em>DeepTMHMM</em> → transmembrane regions<br>
+</li>
+<li><em>SignalP6</em> → signal peptides<br>
+</li>
+<li><em>NetSurfP2</em> → secondary structure and disorder<br>
+</li>
+<li><em>CPAT</em> → coding potential<br>
+</li>
+<li><em>PfamScan</em> → protein domains<br>
+</li>
+</ul></li>
+<li>The resulting files are standardized for import into R.</li>
+</ul>
+<hr>
+</section>
+<section id="part-3-r-integrate-predictions-and-perform-consequence-analysis" class="level3">
+<h3 class="anchored" data-anchor-id="part-3-r-integrate-predictions-and-perform-consequence-analysis"><strong>Part 3 – R: Integrate Predictions and Perform Consequence Analysis</strong></h3>
+<ul>
+<li>Load the annotated <code>switchAnalyzeRlist</code> and external prediction outputs.<br>
+</li>
+<li>Integrate annotations using functions such as <code>analyzeCPAT()</code>, <code>analyzePFAM()</code>, <code>analyzeSignalP()</code>, <code>analyzeDeepLoc2()</code>, and <code>analyzeDeepTMHMM()</code>.<br>
+</li>
+<li>Run <code>analyzeSwitchConsequences()</code> to identify whether detected isoform switches cause functional changes (e.g., loss of a Pfam domain or altered subcellular localization).<br>
+</li>
+<li>Summarize results with <code>extractSwitchSummary()</code> and visualize them using <code>switchPlot()</code> or <code>extractConsequenceSummary()</code>.</li>
+</ul>
+</section>
+</section>
+<section id="r-analysis---part-1" class="level2">
+<h2 class="anchored" data-anchor-id="r-analysis---part-1">R Analysis - Part 1</h2>
+<pre><code># Part 1 (R): Build switchAnalyzeRlist inputs (counts/TPM/metadata) and prep for DTU
+
+suppressPackageStartupMessages({
+  library(IsoformSwitchAnalyzeR)
+  library(dplyr)
+  library(readr)
+  library(stringr)
+  library(BiocParallel)
+  library(BSgenome.Hsapiens.NCBI.GRCh38)
+})
+
+# -----------------------------
+# Load inputs (from quant + design)
+# -----------------------------
+tx_counts &lt;- readRDS("R_analysis/raw_data_combined/Combined_transcript_counts.rds")
+tx_tpm    &lt;- readRDS("R_analysis/raw_data_combined/Combined_transcript_TPM.rds")
+metadata  &lt;- read.csv("metadata.csv", stringsAsFactors = FALSE)
+
+# -----------------------------
+# Prepare transcript COUNT matrix
+# Expect columns: tx, gene_id, &lt;sample columns&gt;
+# -----------------------------
+stopifnot(all(c("tx","gene_id") %in% names(tx_counts)))
+counts &lt;- as.data.frame(tx_counts)
+rm(tx_counts)
+gc()
+
+# rownames = ENST; keep only sample columns
+rownames(counts) &lt;- counts$tx
+counts &lt;- counts[, setdiff(names(counts), c("tx","gene_id")), drop = FALSE]
+counts &lt;- as.matrix(counts)
+mode(counts) &lt;- "numeric"
+
+# --- tpms: same cleaning ---
+stopifnot(all(c("tx","gene_id") %in% names(tx_tpm)))
+tpms &lt;- as.data.frame(tx_tpm)
+rownames(tpms) &lt;- tpms$tx
+tpms &lt;- tpms[, setdiff(names(tpms), c("tx","gene_id")), drop = FALSE]
+tpms &lt;- as.matrix(tpms); mode(tpms) &lt;- "numeric"
+
+# align rows (intersection) and columns (intersection with metadata)
+keeprow &lt;- intersect(rownames(counts), rownames(tpms))
+counts  &lt;- counts[keeprow, , drop = FALSE]
+tpms    &lt;- tpms[keeprow, , drop = FALSE]
+rm(keeprow)
+rm(tx_tpm)
+gc()
+
+# -----------------------------
+# Tidy metadata for design
+# Expected columns: sample_id, FRDA_CTRL, Study, cell_type, group
+# -----------------------------
+md &lt;- metadata %&gt;%
+  rename(sampleID = sample_id) %&gt;%
+  mutate(
+    condition = FRDA_CTRL,
+    condition = dplyr::recode(condition,"CTRL"="Control","Ctrl"="Control","IC"="Control", .default = condition),
+    Study     = factor(Study),
+    cell_type = factor(cell_type)
+  )
+
+# Keep only samples present in both matrices AND in metadata
+keepcol &lt;- intersect(intersect(colnames(counts), colnames(tpms)), md$sampleID)
+md &lt;- md %&gt;% filter(sampleID %in% keepcol) %&gt;%
+  dplyr::select(sampleID, condition, Study, cell_type, group) %&gt;%
+  mutate(condition = factor(condition, levels = c("Control","FRDA")))
+
+counts &lt;- counts[,md$sampleID, drop = FALSE]
+tpms   &lt;- tpms[,md$sampleID, drop = FALSE]
+
+# Hard checks before proceeding
+stopifnot(identical(colnames(counts), colnames(tpms)))
+stopifnot(identical(colnames(counts), md$sampleID))
+stopifnot(identical(rownames(counts), rownames(tpms)))
+
+# -----------------------------
+# References and output folders
+# -----------------------------
+gtf_path    &lt;- "annotation/Homo_sapiens.GRCh38.113.gtf.gz"
+fasta_paths &lt;- c("annotation/Homo_sapiens.GRCh38.cdna.all.fa.gz",
+                 "annotation/Homo_sapiens.GRCh38.ncrna.fa.gz")
+
+results_dir &lt;- "DTU_results"
+summary_dir &lt;- file.path(results_dir, "object_summaries")
+summ_dir    &lt;- file.path(results_dir, "summaries")
+hidden_dir  &lt;- file.path(results_dir, "hidden")
+
+dir.create(results_dir, showWarnings = FALSE, recursive = TRUE)
+dir.create(summ_dir,    showWarnings = FALSE, recursive = TRUE)
+dir.create(summary_dir, showWarnings = FALSE, recursive = TRUE)
+dir.create(hidden_dir,  showWarnings = FALSE, recursive = TRUE)
+
+gc()
+
+# =========================
+# SECTION 1 — Pick dataset
+# =========================
+# Fill this table with the datasets you want to run.
+datasets &lt;- tibble::tribble(
+  ~label,        ~study,    ~groups,                                      ~alpha, ~dIF,
+  "Maddock_SN_FA2", "Maddock", c("Maddock_FA2N","Maddock_FA2icN"),         0.05,   0.10,
+  "Maddock_SN_FA1", "Maddock", c("Maddock_FA1N","Maddock_FA1icN"),         0.05,   0.10,
+  "Maddock_NCC_FA1","Maddock", c("Maddock_FA1NCC","Maddock_FA1icNCC"), 0.05,   0.10,
+  "Maddock_NCC_FA2","Maddock", c("Maddock_FA2NCC","Maddock_FA2icNCC"), 0.05,   0.10,
+  "Maddock_LMN_FA2", "Maddock", c("Maddock_FA2NIL","Maddock_FA2icNIL"),    0.05,   0.10
+)
+
+# =========================
+# SECTION 2 — Run per dataset
+# =========================
+for (i in seq_len(nrow(datasets))) {
+  label &lt;- datasets$label[i]
+  study &lt;- datasets$study[i]
+  grps  &lt;- datasets$groups[[i]]
+  alpha &lt;- datasets$alpha[i]
+  dIF   &lt;- datasets$dIF[i]
+
+  message("\n==============================")
+  message("Dataset: ", label)
+  message("==============================")
+
+    
+  # select samples
+  md_ds &lt;- md %&gt;% filter(Study == study)
+  if (!is.null(grps) &amp;&amp; !all(is.na(grps))) md_ds &lt;- md_ds %&gt;% filter(group %in% grps)
+  samp  &lt;- md_ds$sampleID
+  cts   &lt;- counts[, samp, drop = FALSE]
+  tpm   &lt;- tpms[,   samp, drop = FALSE]
+
+  # --- Import into IsoformSwitchAnalyzeR ---
+   # --- Import into IsoformSwitchAnalyzeR (build switchAnalyzeRlist) ------------
+  sw &lt;- importRdata(
+    isoformCountMatrix   = cts, # counts drive DEXSeq stats
+    isoformRepExpression = tpm, # TPMs drive isoform fractions (IF) / plots
+    designMatrix         = md_ds %&gt;% select(sampleID, condition), # two columns: sampleID + condition
+    isoformExonAnnoation = gtf_path, # Ensembl r113 GTF
+    isoformNtFasta       = fasta_paths, # BOTH: cdna + ncrna
+    comparisonsToMake    = data.frame(condition_1="Control", condition_2="FRDA"),
+    ignoreAfterBar       = TRUE, # tidy any "ENST|..." oddities (safe default)
+    ignoreAfterSpace     = TRUE, # tidy accidental trailing labels
+    ignoreAfterPeriod    = TRUE,  # strip ".1", ".5" etc just in case
+    showProgress         = TRUE,
+    detectUnwantedEffects= FALSE
+  )
+    message("\n==============================")
+    message("Building siwtchAnalyzeRlist for: ", label)
+    sw
+  # Save the printed summary of sw to a txt file
+  summary_path &lt;- file.path(summary_dir, paste0(label, "_sw_summary_prefilter.txt"))
+
+  capture.output(
+    print(sw),   # the same as typing `sw`
+    file = summary_path
+  )
+
+
+  # --- Pre-filter lowly expressed isoforms/genes to stabilize testing ----------
+  # geneExpressionCutoff ~ average gene expression (TPM) must be &gt; cutoff in both groups
+  # isoformExpressionCutoff=0 keeps any isoform used by the test; IFcutoff removes isoforms
+  # contributing &lt;1% to their gene in all conditions; single-isoform genes don't exhibit DTU.
+  sw &lt;- preFilter( switchAnalyzeRlist      = sw,
+                  geneExpressionCutoff     = 1, # default: average gene expression in both conditions must be &gt; 1 (TPM) # genes with mean TPM &lt; 1 removed
+                  isoformExpressionCutoff  = 0, # default: removes unused isoforms 
+                  IFcutoff                 = 0.01, # isoforms must contribute &gt;1% total gene expression in at least one condition
+                  removeSingleIsoformGenes = TRUE) # default: remove genes containing only 1 isoform
+  message("\n==============================")
+  message("Pre filtered lowly expressed isoforms: ", label)
+  sw
+  #save sw as atxt file.
+  # Save the printed summary of sw to a txt file
+  summary_path &lt;- file.path(summary_dir, paste0(label, "_sw_summary_postfilter.txt"))
+  
+  capture.output(
+    print(sw),   # the same as typing `sw`
+    file = summary_path
+  )
+
+  # --- DEXSeq (parallel) ---
+  # detect cores and leave 2 free
+  n_cores &lt;- max(1, parallel::detectCores() - 2)
+  register(SnowParam(n_cores))
+  message("Using ", n_cores, " cores for parallel processing")
+
+  # --- Run DTU test (DEXSeq backend) ------------------------------------------
+  # alpha = FDR threshold; dIF = minimum Δ isoform fraction (effect size)
+  # reduceToSwitchingGenes keeps only genes with significant switching for speed
+  # reduceFurtherToGenesWithConsequencePotential=FALSE keeps all significant switches,
+  # regardless of whether functional consequence annotations are known yet.
+  sw &lt;- isoformSwitchTestDEXSeq(switchAnalyzeRlist = sw,
+                                alpha              = alpha,
+                                dIFcutoff          = dIF,
+                                reduceToSwitchingGenes = TRUE,
+                                reduceFurtherToGenesWithConsequencePotential = FALSE,
+                                onlySigIsoforms    = FALSE, # defLT.  # keep both sig and non-sig isoforms for full context
+                                showProgress       = TRUE)
+
+
+    #print summaries
+    message("\n==============================")
+    message("DTU results for: ", label)
+    # High-level summary of switching
+    sum_sw   &lt;- extractSwitchSummary(sw)
+    sum_sw
+
+  # Quick exports
+  write_csv(extractSwitchSummary(sw),
+            file.path(summ_dir, paste0(label, "_switch_summary.csv")))
+  write_csv(extractTopSwitches(sw, filterForConsequences = FALSE, n = Inf),
+            file.path(summ_dir, paste0(label, "_gene_switches.csv")))
+
+  save(sw, file = file.path(hidden_dir, paste0("switchAnalyzeRlist_part1_", label, ".RData")), compress = "xz")
+
+  
+  #save full results
+ iso_tab &lt;- as.data.frame(sw$isoformFeatures) %&gt;%
+      dplyr::filter(
+        !is.na(isoform_switch_q_value),
+        isoform_switch_q_value &lt;= .env$alpha,
+        abs(dIF) &gt;= .env$dIF
+      ) %&gt;%
+  dplyr::arrange(isoform_switch_q_value) %&gt;%
+  # keep/useful columns (adjust names if your object uses slightly different ones)
+  dplyr::select(
+    gene_id, gene_name,
+    isoform_id,
+    condition_1, condition_2,
+    IF_condition_1 = any_of(c("IF_condition_1","IF1","IF_a")),
+    IF_condition_2 = any_of(c("IF_condition_2","IF2","IF_b")),
+    dIF, isoform_switch_q_value
+  ) %&gt;%
+  dplyr::mutate(
+    direction = dplyr::case_when(
+      dIF &gt;  0 ~ paste0("Higher in ", condition_2),
+      dIF &lt;  0 ~ paste0("Higher in ", condition_1),
+      TRUE     ~ "No change"
+    )
+  )
+ message("\n==============================")
+ message("Iso switching results for: ", label)
+  iso_tab
+  #save
+  write.csv(iso_tab, file.path(summ_dir, paste0(label, "_significant_isoforms.csv")), row.names = FALSE)
+
+  # --- Extract sequences and split FASTAs (for external tools) ---
+  # --- Ensure ORF annotations are available ---
+  if (is.null(sw$orfAnalysis)) {
+    message("No ORF annotation detected. Identifying longest ORFs.")
+    sw &lt;- analyzeORF(switchAnalyzeRlist = sw, orfMethod = "longest")
+  }
+
+  # Adds NT/AA FASTAs (and ORFs if missing), then saves as _withSeq_*.RData
+   
+  sw &lt;- extractSequence(switchAnalyzeRlist = sw,
+                        genomeObject       = BSgenome.Hsapiens.NCBI.GRCh38,
+                        removeLongAAseq    = TRUE,
+                        alsoSplitFastaFile = TRUE, # formatting for Pfam and SignalP
+                        pathToOutput       = results_dir,
+                        outputPrefix       = paste0(label, "_"))
+  save(sw, file = file.path(hidden_dir, paste0("switchAnalyzeRlist_withSeq_", label, ".RData")), compress = "xz")
+  gc()
+
+  message("\n==============================")
+  message("Nucleotide and AA sequences extracted for: ", label)
+  sw
+}
+</code></pre>
+<p>Now move onto part 2!</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/marniemaddock\.github\.io\/Public-Protocols\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/MarnieMaddock/Public-Protocols/blob/main/analysis/Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/MarnieMaddock/Public-Protocols/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

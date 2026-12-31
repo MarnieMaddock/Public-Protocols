@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.27">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>MAJIQ and VOILA: Alternative Splicing Analysis – Protocols and Analysis</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-985aa47af68dae11cd4d235c71fb941e.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-43d6181da9e8f544b906613e54f43258.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">Protocols and Analysis</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-lab-work" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Lab Work</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-lab-work">    
+        <li>
+    <a class="dropdown-item" href="../lab-work/Immunocytochemistry.html">
+ <span class="dropdown-text">Immunocytochemistry</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-analysis" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Analysis</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-analysis">    
+        <li>
+    <a class="dropdown-item" href="https://marniemaddock.github.io/gadi-rnaseq-pipeline/">
+ <span class="dropdown-text">RNA-seq Analysis (HPC nfcore/rnaseq pipeline)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA.html">
+ <span class="dropdown-text">Differential Transcript Usage (Isoform Switching) - Part 1 (R)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Isoform Switch Analysis - Part 2 (Ubuntu) - External Protein Predictions.html">
+ <span class="dropdown-text">Differential Transcript Usage (Isoform Switching) - Part 2 (Ubuntu)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Isoform Switch Analysis - Part 3 (R) - DTU Analysis and Visualisation.html">
+ <span class="dropdown-text">Differential Transcript Usage (Isoform Switching) - Part 3 (R)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/MAJIQ - Alternative Splicing Analysis.html">
+ <span class="dropdown-text">Alternative Splicing Analysis - MAJIQ</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../analysis/Proteomics Processing and Analysis.html">
+ <span class="dropdown-text">Proteomics Processing and Analysis - MaxQuant</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-fiji-macros" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">FIJI Macros</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-fiji-macros">    
+        <li>
+    <a class="dropdown-item" href="https://marniemaddock.github.io/FIJI-macro-tutorial/FIJI-macro-tutorial.html">
+ <span class="dropdown-text">How to Make a FIJI Macro Tutorial</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Lif-to-Tif">
+ <span class="dropdown-text">Convert LIF to TIF</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Image-Filename-Randomiser">
+ <span class="dropdown-text">Image Filename Randomiser</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Neuron_Confluence">
+ <span class="dropdown-text">Neuron Confluency (Incucyte Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Neurite-Analysis-NeuronJ">
+ <span class="dropdown-text">Neurite Outgrowth Analysis</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Double-Positive-Nuclei">
+ <span class="dropdown-text">Double Positive Nuclei (Fluorescence Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Double-Positive-Nuclei-With-Checks">
+ <span class="dropdown-text">Double Positive Nuclei - with checks/pauses (Fluorescence Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Double-Triple-Positive-Nuclei-With-Checks">
+ <span class="dropdown-text">Double and Triple Positive Nuclei - with checks/pauses (Fluorescence Images)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/MitochondrialMorphology">
+ <span class="dropdown-text">Mitochondrial Morphology</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/MitoFlux-Crossing-Counter">
+ <span class="dropdown-text">Mitochondrial Flux</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Mito-Velocity-KymoAnalyzer">
+ <span class="dropdown-text">Mitochondrial Velocity (Modified KymoAnalyzer)</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Mito-Density-Distribution-Spacing-Within-Neurite">
+ <span class="dropdown-text">Mitochondrial Density and Distribution Within Neurites</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Neurite-Beading-Analysis-Macro">
+ <span class="dropdown-text">Neurite Beading Analysis</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="https://github.com/MarnieMaddock/Mito-Labelling-GroundTruth">
+ <span class="dropdown-text">Mitochondrial Morphology Annotation for Ground Truth Dataset Generation</span></a>
+  </li>  
+    </ul>
+  </li>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-software" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Software</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-software">    
+        <li>
+    <a class="dropdown-item" href="../software/mitoclassify.html">
+ <span class="dropdown-text">MitoClassify</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../software/prontopcr.html">
+ <span class="dropdown-text">ProntoPCR</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../software/FRDAatlas.html">
+ <span class="dropdown-text">FRDA Transcriptomic Atlas</span></a>
+  </li>  
+    </ul>
+  </li>
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/MarnieMaddock/Public-Protocols"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview"><span class="header-section-number">1</span> Overview</a>
+  <ul class="collapse">
+  <li><a href="#install-ubuntu-using-windows-subsystem-for-linux-wsl2" id="toc-install-ubuntu-using-windows-subsystem-for-linux-wsl2" class="nav-link" data-scroll-target="#install-ubuntu-using-windows-subsystem-for-linux-wsl2"><span class="header-section-number">1.1</span> Install Ubuntu using Windows Subsystem for Linux (WSL2)</a>
+  <ul class="collapse">
+  <li><a href="#option-1-install-ubuntu-using-windows-powershell-recommended" id="toc-option-1-install-ubuntu-using-windows-powershell-recommended" class="nav-link" data-scroll-target="#option-1-install-ubuntu-using-windows-powershell-recommended"><span class="header-section-number">1.1.1</span> Option 1: Install Ubuntu using Windows PowerShell (recommended)</a></li>
+  <li><a href="#option-2-install-ubuntu-through-the-microsoft-store" id="toc-option-2-install-ubuntu-through-the-microsoft-store" class="nav-link" data-scroll-target="#option-2-install-ubuntu-through-the-microsoft-store"><span class="header-section-number">1.1.2</span> Option 2: Install Ubuntu through the Microsoft Store</a></li>
+  <li><a href="#verify-the-wsl-installation" id="toc-verify-the-wsl-installation" class="nav-link" data-scroll-target="#verify-the-wsl-installation"><span class="header-section-number">1.1.3</span> Verify the WSL installation</a></li>
+  <li><a href="#verify-the-ubuntu-installation" id="toc-verify-the-ubuntu-installation" class="nav-link" data-scroll-target="#verify-the-ubuntu-installation"><span class="header-section-number">1.1.4</span> Verify the Ubuntu installation</a></li>
+  <li><a href="#access-windows-files-from-ubuntu" id="toc-access-windows-files-from-ubuntu" class="nav-link" data-scroll-target="#access-windows-files-from-ubuntu"><span class="header-section-number">1.1.5</span> Access Windows files from Ubuntu</a></li>
+  <li><a href="#open-ubuntu-in-future-sessions" id="toc-open-ubuntu-in-future-sessions" class="nav-link" data-scroll-target="#open-ubuntu-in-future-sessions"><span class="header-section-number">1.1.6</span> Open Ubuntu in future sessions</a></li>
+  </ul></li>
+  </ul></li>
+  <li><a href="#install-majiq" id="toc-install-majiq" class="nav-link" data-scroll-target="#install-majiq"><span class="header-section-number">2</span> Install MAJIQ</a>
+  <ul class="collapse">
+  <li><a href="#ubuntu-and-system-dependencies" id="toc-ubuntu-and-system-dependencies" class="nav-link" data-scroll-target="#ubuntu-and-system-dependencies"><span class="header-section-number">2.1</span> Ubuntu and system dependencies</a></li>
+  <li><a href="#academic-licence-and-python-environment" id="toc-academic-licence-and-python-environment" class="nav-link" data-scroll-target="#academic-licence-and-python-environment"><span class="header-section-number">2.2</span> Academic licence and Python environment</a></li>
+  <li><a href="#verify-installation" id="toc-verify-installation" class="nav-link" data-scroll-target="#verify-installation"><span class="header-section-number">2.3</span> Verify installation</a></li>
+  </ul></li>
+  <li><a href="#prepare-the-project" id="toc-prepare-the-project" class="nav-link" data-scroll-target="#prepare-the-project"><span class="header-section-number">3</span> Prepare the project</a>
+  <ul class="collapse">
+  <li><a href="#download-reference-annotation" id="toc-download-reference-annotation" class="nav-link" data-scroll-target="#download-reference-annotation"><span class="header-section-number">3.1</span> Download reference annotation</a></li>
+  <li><a href="#copy-aligned-bam-files-and-indices" id="toc-copy-aligned-bam-files-and-indices" class="nav-link" data-scroll-target="#copy-aligned-bam-files-and-indices"><span class="header-section-number">3.2</span> Copy aligned BAM files and indices</a></li>
+  <li><a href="#check-bam-integrity" id="toc-check-bam-integrity" class="nav-link" data-scroll-target="#check-bam-integrity"><span class="header-section-number">3.3</span> Check BAM integrity</a></li>
+  </ul></li>
+  <li><a href="#configure-experiments" id="toc-configure-experiments" class="nav-link" data-scroll-target="#configure-experiments"><span class="header-section-number">4</span> Configure experiments</a></li>
+  <li><a href="#run-majiq" id="toc-run-majiq" class="nav-link" data-scroll-target="#run-majiq"><span class="header-section-number">5</span> Run MAJIQ</a>
+  <ul class="collapse">
+  <li><a href="#build-splice-graphs" id="toc-build-splice-graphs" class="nav-link" data-scroll-target="#build-splice-graphs"><span class="header-section-number">5.1</span> Build splice graphs</a></li>
+  <li><a href="#calculate-psi-coverage" id="toc-calculate-psi-coverage" class="nav-link" data-scroll-target="#calculate-psi-coverage"><span class="header-section-number">5.2</span> Calculate PSI coverage</a></li>
+  <li><a href="#estimate-psi" id="toc-estimate-psi" class="nav-link" data-scroll-target="#estimate-psi"><span class="header-section-number">5.3</span> Estimate PSI</a></li>
+  <li><a href="#calculate-differential-psi" id="toc-calculate-differential-psi" class="nav-link" data-scroll-target="#calculate-differential-psi"><span class="header-section-number">5.4</span> Calculate differential PSI</a></li>
+  </ul></li>
+  <li><a href="#export-differential-splicing-results" id="toc-export-differential-splicing-results" class="nav-link" data-scroll-target="#export-differential-splicing-results"><span class="header-section-number">6</span> Export differential splicing results</a></li>
+  <li><a href="#classify-alternative-splicing-events" id="toc-classify-alternative-splicing-events" class="nav-link" data-scroll-target="#classify-alternative-splicing-events"><span class="header-section-number">7</span> Classify alternative splicing events</a>
+  <ul class="collapse">
+  <li><a href="#generate-splice-graph-coverage-files" id="toc-generate-splice-graph-coverage-files" class="nav-link" data-scroll-target="#generate-splice-graph-coverage-files"><span class="header-section-number">7.1</span> Generate splice graph coverage files</a></li>
+  <li><a href="#run-voila-modulizer" id="toc-run-voila-modulizer" class="nav-link" data-scroll-target="#run-voila-modulizer"><span class="header-section-number">7.2</span> Run VOILA modulizer</a></li>
+  </ul></li>
+  <li><a href="#visualise-splice-graphs" id="toc-visualise-splice-graphs" class="nav-link" data-scroll-target="#visualise-splice-graphs"><span class="header-section-number">8</span> Visualise splice graphs</a></li>
+  <li><a href="#repeat-for-remaining-comparisons" id="toc-repeat-for-remaining-comparisons" class="nav-link" data-scroll-target="#repeat-for-remaining-comparisons"><span class="header-section-number">9</span> Repeat for remaining comparisons</a></li>
+  <li><a href="#output-files-and-transfer" id="toc-output-files-and-transfer" class="nav-link" data-scroll-target="#output-files-and-transfer"><span class="header-section-number">10</span> Output files and transfer</a></li>
+  <li><a href="#troubleshooting" id="toc-troubleshooting" class="nav-link" data-scroll-target="#troubleshooting"><span class="header-section-number">11</span> Troubleshooting</a>
+  <ul class="collapse">
+  <li><a href="#command-not-found-or-incompatible-python" id="toc-command-not-found-or-incompatible-python" class="nav-link" data-scroll-target="#command-not-found-or-incompatible-python"><span class="header-section-number">11.1</span> Command not found or incompatible Python</a></li>
+  <li><a href="#missing-samples-or-incorrect-groups" id="toc-missing-samples-or-incorrect-groups" class="nav-link" data-scroll-target="#missing-samples-or-incorrect-groups"><span class="header-section-number">11.2</span> Missing samples or incorrect groups</a></li>
+  <li><a href="#annotation-or-chromosome-mismatch" id="toc-annotation-or-chromosome-mismatch" class="nav-link" data-scroll-target="#annotation-or-chromosome-mismatch"><span class="header-section-number">11.3</span> Annotation or chromosome mismatch</a></li>
+  <li><a href="#voila-cannot-open-results" id="toc-voila-cannot-open-results" class="nav-link" data-scroll-target="#voila-cannot-open-results"><span class="header-section-number">11.4</span> VOILA cannot open results</a></li>
+  </ul></li>
+  <li><a href="#reproducibility-checklist" id="toc-reproducibility-checklist" class="nav-link" data-scroll-target="#reproducibility-checklist"><span class="header-section-number">12</span> Reproducibility checklist</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references"><span class="header-section-number">13</span> References</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/MarnieMaddock/Public-Protocols/blob/main/analysis/MAJIQ - Alternative Splicing Analysis.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/MarnieMaddock/Public-Protocols/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">MAJIQ and VOILA: Alternative Splicing Analysis</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="overview" class="level1" data-number="1">
+<h1 data-number="1"><span class="header-section-number">1</span> Overview</h1>
+<p>MAJIQ (Modeling Alternative Junction Inclusion Quantification) identifies and quantifies local splicing variations (LSVs) from aligned RNA-seq reads. VOILA provides tools for exporting, classifying and visualising these variations.</p>
+<ul>
+<li><strong>Splice graph:</strong> Representation of exons and splice junctions within a gene, incorporating annotated and supported unannotated junctions.</li>
+<li><strong>LSV:</strong> A local set of alternative connections involving a reference exon.</li>
+<li><strong>PSI (percent spliced in):</strong> Relative utilisation of a junction within an LSV, expressed on a scale of 0 to 1.</li>
+<li><strong>ΔPSI:</strong> Difference in PSI between experimental groups. For downstream FA analysis, orient this as FA minus IC after verifying the exported group convention.</li>
+<li><strong>De novo junction:</strong> Junction absent from the supplied reference annotation. This does not necessarily indicate cryptic or aberrant splicing.</li>
+</ul>
+<p>This protocol documents the 24MM23 RNA-seq workflow for five FA versus isogenic control comparisons. The downstream significance criterion is P(|ΔPSI| &gt; 0.20) ≥ 0.95. This is a posterior probability criterion, not a frequentist p-value or FDR.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Comparison</th>
+<th>FA group</th>
+<th>IC group</th>
+<th>Output suffix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FA1 NCC</td>
+<td>FA1NCC</td>
+<td>FA1icNCC</td>
+<td>FA1NCC</td>
+</tr>
+<tr class="even">
+<td>FA2 NCC</td>
+<td>FA2NCC</td>
+<td>FA2icNCC</td>
+<td>FA2NCC</td>
+</tr>
+<tr class="odd">
+<td>FA1 SN</td>
+<td>FA1N</td>
+<td>FA1icN</td>
+<td>FA1SN</td>
+</tr>
+<tr class="even">
+<td>FA2 SN</td>
+<td>FA2N</td>
+<td>FA2icN</td>
+<td>FA2SN</td>
+</tr>
+<tr class="odd">
+<td>FA2 LMN</td>
+<td>FA2NIL</td>
+<td>FA2icNIL</td>
+<td>LMN</td>
+</tr>
+</tbody>
+</table>
+<p>Commands below are run in Ubuntu, not the R console. Code is displayed without execution when rendering this Quarto document.</p>
+<section id="install-ubuntu-using-windows-subsystem-for-linux-wsl2" class="level2" data-number="1.1">
+<h2 data-number="1.1" class="anchored" data-anchor-id="install-ubuntu-using-windows-subsystem-for-linux-wsl2"><span class="header-section-number">1.1</span> Install Ubuntu using Windows Subsystem for Linux (WSL2)</h2>
+<p>Windows Subsystem for Linux (WSL2) allows Linux applications and command-line tools to run directly within Windows. Ubuntu is the Linux distribution used for this MAJIQ analysis.</p>
+<section id="option-1-install-ubuntu-using-windows-powershell-recommended" class="level3" data-number="1.1.1">
+<h3 data-number="1.1.1" class="anchored" data-anchor-id="option-1-install-ubuntu-using-windows-powershell-recommended"><span class="header-section-number">1.1.1</span> Option 1: Install Ubuntu using Windows PowerShell (recommended)</h3>
+<ol type="1">
+<li>Open the Windows Start menu.</li>
+<li>Search for Windows PowerShell.</li>
+<li>Right-click Windows PowerShell and select <strong>Run as administrator</strong>.</li>
+<li>Enter the following command:</li>
+</ol>
+<div class="sourceCode" id="cb1"><pre class="sourceCode powershell code-with-copy"><code class="sourceCode powershell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>wsl <span class="op">--</span>install <span class="op">-</span>d Ubuntu</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<ol start="5" type="1">
+<li>Wait for the installation to complete.</li>
+<li>Restart the computer if prompted.</li>
+<li>Open the Windows Start menu and search for Ubuntu.</li>
+<li>Launch Ubuntu.</li>
+<li>Create a Linux username and password when prompted.</li>
+</ol>
+<p>The Linux username and password do not need to match your Windows credentials. When entering your password in the Linux terminal, no characters will appear on the screen. This is normal.</p>
+</section>
+<section id="option-2-install-ubuntu-through-the-microsoft-store" class="level3" data-number="1.1.2">
+<h3 data-number="1.1.2" class="anchored" data-anchor-id="option-2-install-ubuntu-through-the-microsoft-store"><span class="header-section-number">1.1.2</span> Option 2: Install Ubuntu through the Microsoft Store</h3>
+<p>If WSL is already enabled:</p>
+<ol type="1">
+<li>Open the Microsoft Store.</li>
+<li>Search for <strong>Ubuntu 24.04 LTS</strong>.</li>
+<li>Select the application published by Canonical Group Limited.</li>
+<li>Click Install.</li>
+<li>Launch Ubuntu from the Windows Start menu.</li>
+<li>Create a Linux username and password.</li>
+</ol>
+<p>Ubuntu 24.04 LTS is recommended for this protocol because it includes Python 3.12.</p>
+<p>Official resources:</p>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/windows/wsl/install">Microsoft WSL installation instructions</a></li>
+<li><a href="https://ubuntu.com/desktop/wsl">Ubuntu for WSL</a></li>
+</ul>
+</section>
+<section id="verify-the-wsl-installation" class="level3" data-number="1.1.3">
+<h3 data-number="1.1.3" class="anchored" data-anchor-id="verify-the-wsl-installation"><span class="header-section-number">1.1.3</span> Verify the WSL installation</h3>
+<p>In Windows PowerShell, run:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode powershell code-with-copy"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>wsl <span class="op">--</span>list <span class="op">--</span>verbose</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The output should indicate that Ubuntu is installed and is using WSL version 2.</p>
+</section>
+<section id="verify-the-ubuntu-installation" class="level3" data-number="1.1.4">
+<h3 data-number="1.1.4" class="anchored" data-anchor-id="verify-the-ubuntu-installation"><span class="header-section-number">1.1.4</span> Verify the Ubuntu installation</h3>
+<p>Open the Ubuntu terminal and run:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span> /etc/os-release</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">--version</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Update the Ubuntu package index and installed packages:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt update</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt upgrade <span class="at">-y</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="access-windows-files-from-ubuntu" class="level3" data-number="1.1.5">
+<h3 data-number="1.1.5" class="anchored" data-anchor-id="access-windows-files-from-ubuntu"><span class="header-section-number">1.1.5</span> Access Windows files from Ubuntu</h3>
+<p>Windows drives are automatically mounted within the Linux environment.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Windows location</th>
+<th>Ubuntu location</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>C:\</td>
+<td>/mnt/c/</td>
+</tr>
+<tr class="even">
+<td>D:\</td>
+<td>/mnt/d/</td>
+</tr>
+<tr class="odd">
+<td>C:</td>
+<td>/mnt/c/Users/marni/</td>
+</tr>
+<tr class="even">
+<td>Linux home directory</td>
+<td>~/</td>
+</tr>
+</tbody>
+</table>
+<p>For computational analyses such as MAJIQ, it is preferable to copy input files into the Linux filesystem rather than performing the analysis directly within the mounted Windows filesystem.</p>
+</section>
+<section id="open-ubuntu-in-future-sessions" class="level3" data-number="1.1.6">
+<h3 data-number="1.1.6" class="anchored" data-anchor-id="open-ubuntu-in-future-sessions"><span class="header-section-number">1.1.6</span> Open Ubuntu in future sessions</h3>
+<p>Ubuntu can be opened directly from the Windows Start menu. Alternatively, enter the following command in Windows PowerShell:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode powershell code-with-copy"><code class="sourceCode powershell"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>wsl <span class="op">-</span>d Ubuntu</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+</section>
+</section>
+<section id="install-majiq" class="level1" data-number="2">
+<h1 data-number="2"><span class="header-section-number">2</span> Install MAJIQ</h1>
+<section id="ubuntu-and-system-dependencies" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="ubuntu-and-system-dependencies"><span class="header-section-number">2.1</span> Ubuntu and system dependencies</h2>
+<p>On Windows, use an existing Ubuntu installation under WSL. If Ubuntu is not installed, run <code>wsl --install -d Ubuntu</code> in administrator PowerShell and restart if required.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt update</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> apt install <span class="at">-y</span> python3-venv python3-pip git build-essential <span class="dt">\</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  zlib1g-dev libhts-dev gfortran pkg-config libbz2-dev libzstd-dev <span class="dt">\</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  samtools wget rsync</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/MAJIQ_project/bam</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/MAJIQ_project</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="academic-licence-and-python-environment" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="academic-licence-and-python-environment"><span class="header-section-number">2.2</span> Academic licence and Python environment</h2>
+<p>Request academic access from <a href="https://majiq.biociphers.org/app_download/">MAJIQ</a>. Place the supplied licence in the project directory as <code>majiq_license_academic_official.lic</code>. Do not distribute the licence with the protocol.</p>
+<p>The original installation used Python 3.12.3 rather than the system Python 3.13.7. Ensure Python 3.12 and its venv support are installed before proceeding.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3.12</span> <span class="at">--version</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3.12</span> <span class="at">-m</span> venv majiq_env_py312</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> ~/MAJIQ_project/majiq_env_py312/bin/activate</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="bu">hash</span> <span class="at">-r</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> ensurepip <span class="at">--upgrade</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install <span class="at">--upgrade</span> pip setuptools wheel</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install git+https://bitbucket.org/biociphers/majiq_academic.git</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Use the installation instructions supplied with the academic licence if access or the repository has changed. Installing from an unpinned Git repository may retrieve a different version from the original analysis.</p>
+</section>
+<section id="verify-installation" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="verify-installation"><span class="header-section-number">2.3</span> Verify installation</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">--version</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> python</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> majiq</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> voila</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="ex">majiq</span> <span class="at">--help</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="ex">voila</span> <span class="at">--help</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="ex">samtools</span> <span class="at">--version</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip freeze <span class="op">&gt;</span> software_versions.txt</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The previously recorded MAJIQ version was v3.0.19.dev1; confirm against the original environment. The original samtools output was 1.19.2 (HTSlib 1.19). MAJIQ v3 commands and file formats differ from v2; do not substitute v2 instructions without checking compatibility.</p>
+</section>
+</section>
+<section id="prepare-the-project" class="level1" data-number="3">
+<h1 data-number="3"><span class="header-section-number">3</span> Prepare the project</h1>
+<section id="download-reference-annotation" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="download-reference-annotation"><span class="header-section-number">3.1</span> Download reference annotation</h2>
+<p>Use the same genome assembly and annotation release as the RNA-seq alignment workflow. Foe human GRCh38, the original analysis used Ensembl release 113. The GFF3 file is compressed; MAJIQ requires the uncompressed version.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/MAJIQ_project</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">wget</span> https://ftp.ensembl.org/pub/release-113/gff3/homo_sapiens/Homo_sapiens.GRCh38.113.gff3.gz</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">gunzip</span> <span class="at">-k</span> Homo_sapiens.GRCh38.113.gff3.gz</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The build command below requires the uncompressed GFF3. Confirm that BAM chromosome names and annotation sequence identifiers are compatible.</p>
+</section>
+<section id="copy-aligned-bam-files-and-indices" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="copy-aligned-bam-files-and-indices"><span class="header-section-number">3.2</span> Copy aligned BAM files and indices</h2>
+<p>Set the source path to the existing STAR alignment output. The original analysis used coordinate-sorted, duplicate-marked BAMs and their indices.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="va">SOURCE</span><span class="op">=</span><span class="st">"/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/FArun"</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">rsync</span> <span class="at">-av</span> <span class="at">--progress</span> <span class="dt">\</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--include</span><span class="op">=</span><span class="st">'*/'</span> <span class="dt">\</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--include</span><span class="op">=</span><span class="st">'*.bam'</span> <span class="dt">\</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--include</span><span class="op">=</span><span class="st">'*.bam.bai'</span> <span class="dt">\</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--exclude</span><span class="op">=</span><span class="st">'*'</span> <span class="dt">\</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/FArun/"</span> <span class="dt">\</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  ~/MAJIQ_project/bam/</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>To omit folders already copied, add explicit <code>--exclude</code> rules before the inclusion rules. Do not exclude folders containing samples required for the intended comparison. e.g.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">rsync</span> <span class="at">-avm</span> <span class="at">--progress</span> <span class="dt">\</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--exclude</span><span class="op">=</span><span class="st">'/LMNs/***'</span> <span class="dt">\</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--exclude</span><span class="op">=</span><span class="st">'/NCCs/***'</span> <span class="dt">\</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--exclude</span><span class="op">=</span><span class="st">'/NCCs_round2/***'</span> <span class="dt">\</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--exclude</span><span class="op">=</span><span class="st">'/SNs/***'</span> <span class="dt">\</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--include</span><span class="op">=</span><span class="st">'*/'</span> <span class="dt">\</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">--include</span><span class="op">=</span><span class="st">'*.bam'</span> <span class="dt">\</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--include</span><span class="op">=</span><span class="st">'*.bam.bai'</span> <span class="dt">\</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--exclude</span><span class="op">=</span><span class="st">'*'</span> <span class="dt">\</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  <span class="st">"/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/FArun/"</span> <span class="dt">\</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  ~/MAJIQ_project/bam/</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">find</span> ~/MAJIQ_project/bam <span class="at">-type</span> f <span class="at">-name</span> <span class="st">'*.bam'</span> <span class="kw">|</span> <span class="fu">sort</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">find</span> ~/MAJIQ_project/bam <span class="at">-type</span> f <span class="at">-name</span> <span class="st">'*.bam.bai'</span> <span class="kw">|</span> <span class="fu">sort</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="check-bam-integrity" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="check-bam-integrity"><span class="header-section-number">3.3</span> Check BAM integrity</h2>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">find</span> ~/MAJIQ_project/bam <span class="at">-type</span> f <span class="at">-name</span> <span class="st">'*.bam'</span> <span class="at">-print0</span> <span class="kw">|</span> <span class="dt">\</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">xargs</span> <span class="at">-0</span> <span class="at">-r</span> samtools quickcheck <span class="at">-v</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>No output normally indicates that quickcheck detected no problems. This is a basic header/end-of-file check, not a comprehensive validation of alignment contents or index integrity.</p>
+</section>
+</section>
+<section id="configure-experiments" class="level1" data-number="4">
+<h1 data-number="4"><span class="header-section-number">4</span> Configure experiments</h1>
+<p>Create one tab-separated experiment file per comparison. Required columns in the original workflow were <code>path</code>, <code>group</code> and <code>strandness</code>. Use absolute BAM paths and <code>REVERSE</code> for the reverse-stranded libraries used here. E.g.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nano</span> experiments_LMN.tsv</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Example from the original initial LMN configuration (literal tabs between columns):</p>
+<pre class="text"><code>path    group   strandness
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP3.markdup.sorted.bam  FA2NIL  REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP4.markdup.sorted.bam  FA2NIL  REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP5.markdup.sorted.bam  FA2NIL  REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2NIL_REP6.markdup.sorted.bam  FA2NIL  REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP3.markdup.sorted.bam    FA2icNIL    REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP4.markdup.sorted.bam    FA2icNIL    REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP5.markdup.sorted.bam    FA2icNIL    REVERSE
+/home/marnie/MAJIQ_project/bam/LMNs/star_salmon/FA2icNIL_REP6.markdup.sorted.bam    FA2icNIL    REVERSE</code></pre>
+<p>Save using Ctrl+O, Enter, Ctrl+X. Prepare <code>experiments_FA1NCC.tsv</code>, <code>experiments_FA2NCC.tsv</code>, <code>experiments_FA1SN.tsv</code> and <code>experiments_FA2SN.tsv</code> analogously using the actual final sample lists.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">awk</span> <span class="at">-F</span> <span class="st">'\t'</span> <span class="st">'NR&gt;1 {n[$2]++} END {for(g in n) print g,n[g]}'</span> experiments_LMN.tsv</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">IFS</span><span class="op">=</span><span class="st">$'</span><span class="dt">\t</span><span class="st">'</span> <span class="bu">read</span> <span class="at">-r</span> <span class="va">bam</span> <span class="va">group</span> <span class="va">strand</span><span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">[[</span> <span class="st">"</span><span class="va">$bam</span><span class="st">"</span> <span class="ot">==</span> path <span class="kw">]]</span> <span class="kw">&amp;&amp;</span> <span class="cf">continue</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">[[</span> <span class="ot">-r</span> <span class="st">"</span><span class="va">$bam</span><span class="st">"</span> <span class="kw">&amp;&amp;</span> <span class="ot">-r</span> <span class="st">"</span><span class="va">$bam</span><span class="st">.bai"</span> <span class="kw">]]</span> <span class="kw">||</span> <span class="bu">echo</span> <span class="st">"Missing BAM or index: </span><span class="va">$bam</span><span class="st">"</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span> <span class="op">&lt;</span> experiments_LMN.tsv</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="run-majiq" class="level1" data-number="5">
+<h1 data-number="5"><span class="header-section-number">5</span> Run MAJIQ</h1>
+<section id="build-splice-graphs" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="build-splice-graphs"><span class="header-section-number">5.1</span> Build splice graphs</h2>
+<p>This command runs the splice graph construction step of the MAJIQ pipeline. It takes aligned RNA-seq data (via your TSV file) and builds a model of all splice junctions and local splicing variations (LSVs) for downstream PSI and ΔPSI analysis. PSI = Percent Spliced In. It answers: For a given alternative splicing event, how often is a specific splice choice used?</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/MAJIQ_project</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> majiq_env_py312/bin/activate</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="ex">majiq</span> build <span class="dt">\</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--license</span> majiq_license_academic_official.lic <span class="dt">\</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--nthreads</span> 6 <span class="at">--strandness</span> REVERSE <span class="dt">\</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  Homo_sapiens.GRCh38.113.gff3 experiments_LMN.tsv build_LMN</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Parameter</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--license</code></td>
+<td>Academic licence file</td>
+</tr>
+<tr class="even">
+<td><code>--nthreads 6</code></td>
+<td>Six worker threads</td>
+</tr>
+<tr class="odd">
+<td><code>--strandness REVERSE</code></td>
+<td>Reverse-stranded RNA-seq libraries</td>
+</tr>
+<tr class="even">
+<td>GFF3</td>
+<td>Reference gene annotation</td>
+</tr>
+<tr class="odd">
+<td>TSV</td>
+<td>Sample manifest</td>
+</tr>
+<tr class="even">
+<td><code>build_LMN</code></td>
+<td>Output directory</td>
+</tr>
+</tbody>
+</table>
+<p>Expected outputs include <code>splicegraph.zarr</code> and sample-specific <code>.sj</code> files. Inspect the build log and confirm all intended samples are represented. Other build thresholds were not explicitly specified in the supplied commands; retain the version-specific defaults unless original logs establish otherwise.</p>
+</section>
+<section id="calculate-psi-coverage" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="calculate-psi-coverage"><span class="header-section-number">5.2</span> Calculate PSI coverage</h2>
+<div class="sourceCode" id="cb18"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="ex">majiq</span> psi-coverage build_LMN/splicegraph.zarr psi_coverage_LMN build_LMN/<span class="pp">*</span>.sj</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>This command runs the PSI quantification stage of MAJIQ. It takes the splice graph you already built and computes junction-level read coverage, which is then used to estimate PSI (Percent Spliced In).</p>
+</section>
+<section id="estimate-psi" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="estimate-psi"><span class="header-section-number">5.3</span> Estimate PSI</h2>
+<p>This command is the step where MAJIQ actually estimates PSI values from the coverage data you generated earlier.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="ex">majiq</span> psi psi_coverage_LMN</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="calculate-differential-psi" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="calculate-differential-psi"><span class="header-section-number">5.4</span> Calculate differential PSI</h2>
+<p>This command compares PSI between two groups of samples and identifies splicing events that differ between them. It is the step where MAJIQ goes from: “what is the PSI in each sample?” to “which splice events change between FA2NIL and FA2icNIL?” The original workflow selected FA as group 1 and IC as group 2 using explicit sample prefixes. The following reusable adaptation obtains those prefixes from the final manifest instead of hard-coding replicate numbers.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mapfile</span> <span class="at">-t</span> FA_PREFIXES <span class="op">&lt;</span> <span class="op">&lt;(</span><span class="fu">awk</span> <span class="at">-F</span> <span class="st">'\t'</span> <span class="st">'$2=="FA2NIL" {sub(/^.*\//,"",$1); sub(/\.bam$/,"",$1); print $1}'</span> experiments_LMN.tsv<span class="op">)</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="ex">mapfile</span> <span class="at">-t</span> IC_PREFIXES <span class="op">&lt;</span> <span class="op">&lt;(</span><span class="fu">awk</span> <span class="at">-F</span> <span class="st">'\t'</span> <span class="st">'$2=="FA2icNIL" {sub(/^.*\//,"",$1); sub(/\.bam$/,"",$1); print $1}'</span> experiments_LMN.tsv<span class="op">)</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">'%s\n'</span> <span class="st">"</span><span class="va">${FA_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span> <span class="st">"</span><span class="va">${IC_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="ex">majiq</span> deltapsi <span class="dt">\</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">-psi1</span> psi_coverage_LMN <span class="at">-psi2</span> psi_coverage_LMN <span class="dt">\</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">-n</span> FA2NIL FA2icNIL <span class="dt">\</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">--select-grp1-prefixes</span> <span class="st">"</span><span class="va">${FA_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span> <span class="dt">\</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--select-grp2-prefixes</span> <span class="st">"</span><span class="va">${IC_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span> <span class="dt">\</span></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--allow-prefix-overlap</span> <span class="at">--output-voila</span> deltapsi_LMN.zarr</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Old version for reference:</p>
+<pre><code>majiq deltapsi \
+  -psi1 psi_coverage_LMN \
+  -psi2 psi_coverage_LMN \
+  -n FA2NIL FA2icNIL \
+  --select-grp1-prefixes FA2NIL_REP3.markdup.sorted FA2NIL_REP4.markdup.sorted FA2NIL_REP5.markdup.sorted FA2NIL_REP6.markdup.sorted \
+  --select-grp2-prefixes FA2icNIL_REP3.markdup.sorted FA2icNIL_REP4.markdup.sorted FA2icNIL_REP5.markdup.sorted FA2icNIL_REP6.markdup.sorted \
+  --allow-prefix-overlap \
+  --output-voila deltapsi_LMN.zarr</code></pre>
+<p>Verify that both prefix arrays are nonempty and correspond exactly to the intended samples before running. <code>--allow-prefix-overlap</code> was used in the original commands; inspect actual selected samples to ensure no unintended group overlap.</p>
+</section>
+</section>
+<section id="export-differential-splicing-results" class="level1" data-number="6">
+<h1 data-number="6"><span class="header-section-number">6</span> Export differential splicing results</h1>
+<div class="sourceCode" id="cb22"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="ex">voila</span> tsv <span class="at">-f</span> deltapsi_LMN.tsv <span class="dt">\</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--show-per-sample-psi</span> <span class="at">--show-read-counts</span> <span class="dt">\</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  build_LMN/splicegraph.zarr deltapsi_LMN.zarr</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span> deltapsi_LMN.tsv</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The TSV is the input for downstream R analysis. Inspect the actual column names, group PSI values, junction coordinates, probability fields and de novo flags. Junction-specific fields may contain multiple values per LSV and must remain aligned when expanded into individual records.</p>
+</section>
+<section id="classify-alternative-splicing-events" class="level1" data-number="7">
+<h1 data-number="7"><span class="header-section-number">7</span> Classify alternative splicing events</h1>
+<p>module.This block is generating splice graph coverage files (.sgc) for each sample, which are specifically required for VOILA module analysis (i.e.&nbsp;voila modulize).</p>
+<section id="generate-splice-graph-coverage-files" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="generate-splice-graph-coverage-files"><span class="header-section-number">7.1</span> Generate splice graph coverage files</h2>
+<div class="sourceCode" id="cb23"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> prefix <span class="kw">in</span> <span class="st">"</span><span class="va">${FA_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span> <span class="st">"</span><span class="va">${IC_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span><span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">majiq-v3</span> sg-coverage build_LMN/splicegraph.zarr <span class="dt">\</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"</span><span class="va">${prefix</span><span class="op">%</span>.markdup.sorted<span class="va">}</span><span class="st">.sgc"</span> <span class="st">"build_LMN/</span><span class="va">${prefix}</span><span class="st">.sj"</span> <span class="at">-j</span> 6 <span class="at">--overwrite</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>The original workflow used <code>majiq-v3 sg-coverage</code>. Check that this executable is available in the installed environment. The <code>--overwrite</code> flag replaces existing coverage output.</p>
+<p>Old version for reference:</p>
+<pre><code>cd ~/MAJIQ_project
+
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP3.sgc build_LMN/FA2NIL_REP3.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP4.sgc build_LMN/FA2NIL_REP4.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP5.sgc build_LMN/FA2NIL_REP5.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2NIL_REP6.sgc build_LMN/FA2NIL_REP6.markdup.sorted.sj -j 6 --overwrite
+
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP3.sgc build_LMN/FA2icNIL_REP3.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP4.sgc build_LMN/FA2icNIL_REP4.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP5.sgc build_LMN/FA2icNIL_REP5.markdup.sorted.sj -j 6 --overwrite
+majiq-v3 sg-coverage build_LMN/splicegraph.zarr FA2icNIL_REP6.sgc build_LMN/FA2icNIL_REP6.markdup.sorted.sj -j 6 --overwrite</code></pre>
+</section>
+<section id="run-voila-modulizer" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="run-voila-modulizer"><span class="header-section-number">7.2</span> Run VOILA modulizer</h2>
+<p>This runs the module detection step in MAJIQ. It goes beyond single ΔPSI events and asks: “Are multiple splicing changes in this gene coordinated and part of the same regulatory unit (module)?”</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="va">SGC_FILES</span><span class="op">=</span><span class="va">()</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> prefix <span class="kw">in</span> <span class="st">"</span><span class="va">${FA_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span> <span class="st">"</span><span class="va">${IC_PREFIXES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span><span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>  <span class="va">SGC_FILES</span><span class="op">+=</span><span class="va">(</span><span class="st">"</span><span class="va">${prefix</span><span class="op">%</span>.markdup.sorted<span class="va">}</span><span class="st">.sgc"</span><span class="va">)</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="ex">voila</span> modulize <span class="at">-d</span> modules_LMN build_LMN/splicegraph.zarr <span class="dt">\</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>  deltapsi_LMN.zarr <span class="st">"</span><span class="va">${SGC_FILES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Old version for reference:</p>
+<pre><code>voila modulize \
+  -d modules_LMN \
+  build_LMN/splicegraph.zarr \
+  deltapsi_LMN.zarr \
+  FA2NIL_REP3.sgc \
+  FA2NIL_REP4.sgc \
+  FA2NIL_REP5.sgc \
+  FA2NIL_REP6.sgc \
+  FA2icNIL_REP3.sgc \
+  FA2icNIL_REP4.sgc \
+  FA2icNIL_REP5.sgc \
+  FA2icNIL_REP6.sgc</code></pre>
+<p>VOILA groups local splice graph structures into modules and classifies alternative splicing events, including cassette exons, alternative splice sites, alternative first/last exons and alternative intron events. A module does not itself establish coordinated biological regulation. In the downstream thesis analysis, events were retained if at least one constituent junction met the differential splicing probability threshold, rather than relying exclusively on the native event-changing flag. Alternative intron events should not automatically be interpreted as intron retention.</p>
+</section>
+</section>
+<section id="visualise-splice-graphs" class="level1" data-number="8">
+<h1 data-number="8"><span class="header-section-number">8</span> Visualise splice graphs</h1>
+<div class="sourceCode" id="cb27"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="ex">voila</span> view build_LMN/splicegraph.zarr deltapsi_LMN.zarr <span class="dt">\</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"</span><span class="va">${SGC_FILES</span><span class="op">[@]</span><span class="va">}</span><span class="st">"</span> <span class="at">--port</span> 5000</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Open the local URL reported by VOILA in a browser. Use different ports (e.g.&nbsp;5001) for simultaneous sessions. Inspect gene-level graphs, junction utilisation and read coverage. Stop the server with Ctrl+C.</p>
+</section>
+<section id="repeat-for-remaining-comparisons" class="level1" data-number="9">
+<h1 data-number="9"><span class="header-section-number">9</span> Repeat for remaining comparisons</h1>
+<p>Repeat the build, PSI coverage, PSI, ΔPSI, TSV export and module steps for each comparison using the corresponding manifest, group names and output suffix from the overview table. Use separate build and output directories. The LMN commands above illustrate the complete workflow; the original final manifests for the other comparisons were not supplied here.</p>
+</section>
+<section id="output-files-and-transfer" class="level1" data-number="10">
+<h1 data-number="10"><span class="header-section-number">10</span> Output files and transfer</h1>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Output</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>build_LMN/splicegraph.zarr</code></td>
+<td>Splice graph</td>
+</tr>
+<tr class="even">
+<td><code>build_LMN/*.sj</code></td>
+<td>Sample junction data</td>
+</tr>
+<tr class="odd">
+<td><code>psi_coverage_LMN/</code></td>
+<td>PSI coverage and quantification workspace</td>
+</tr>
+<tr class="even">
+<td><code>deltapsi_LMN.zarr</code></td>
+<td>Differential splicing results for VOILA</td>
+</tr>
+<tr class="odd">
+<td><code>deltapsi_LMN.tsv</code></td>
+<td>Tabular output for R</td>
+</tr>
+<tr class="even">
+<td><code>*.sgc</code></td>
+<td>Sample splice graph coverage</td>
+</tr>
+<tr class="odd">
+<td><code>modules_LMN/</code></td>
+<td>VOILA event and module classification</td>
+</tr>
+</tbody>
+</table>
+<p>Copy rather than move outputs so the Linux analysis remains intact:</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="va">DEST</span><span class="op">=</span><span class="st">"/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/24MM23 (RNASeq)/Analysis/MAJIQ"</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> <span class="st">"</span><span class="va">$DEST</span><span class="st">"</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deltapsi_LMN.tsv <span class="st">"</span><span class="va">$DEST</span><span class="st">/"</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="fu">rsync</span> <span class="at">-av</span> modules_LMN/ <span class="st">"</span><span class="va">$DEST</span><span class="st">/modules_LMN/"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Retain original splice graphs, Zarr results, coverage files, manifests and logs for reproducibility and later VOILA inspection.</p>
+<p>Can move to OneDrive e.g.</p>
+<div class="sourceCode" id="cb29"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mv</span> deltapsi_LMN.tsv /mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph <span class="at">-</span> General/PHD/Experiments/24MM23 <span class="er">(</span><span class="ex">RNASeq</span><span class="kw">)</span><span class="ex">/Analysis/MAJIQ</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mv</span> deltapsi_FA2NCC.tsv /mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph <span class="at">-</span> General/PHD/Experiments/24MM23 <span class="er">(</span><span class="ex">RNASeq</span><span class="kw">)</span><span class="ex">/Analysis/MAJIQ</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</section>
+<section id="troubleshooting" class="level1" data-number="11">
+<h1 data-number="11"><span class="header-section-number">11</span> Troubleshooting</h1>
+<section id="command-not-found-or-incompatible-python" class="level2" data-number="11.1">
+<h2 data-number="11.1" class="anchored" data-anchor-id="command-not-found-or-incompatible-python"><span class="header-section-number">11.1</span> Command not found or incompatible Python</h2>
+<div class="sourceCode" id="cb30"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="bu">source</span> ~/MAJIQ_project/majiq_env_py312/bin/activate</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> python</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> majiq</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> majiq-v3</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="fu">which</span> voila</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">--version</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Check the virtual environment and installed version. Consult the academic installation instructions if the executable names differ.</p>
+</section>
+<section id="missing-samples-or-incorrect-groups" class="level2" data-number="11.2">
+<h2 data-number="11.2" class="anchored" data-anchor-id="missing-samples-or-incorrect-groups"><span class="header-section-number">11.2</span> Missing samples or incorrect groups</h2>
+<p>Inspect the manifest, BAM indices, build logs and <code>.sj</code> filenames. Verify exact sample prefixes before ΔPSI and module analysis. Rebuild if the original graph was constructed with an incorrect sample set.</p>
+</section>
+<section id="annotation-or-chromosome-mismatch" class="level2" data-number="11.3">
+<h2 data-number="11.3" class="anchored" data-anchor-id="annotation-or-chromosome-mismatch"><span class="header-section-number">11.3</span> Annotation or chromosome mismatch</h2>
+<div class="sourceCode" id="cb31"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">samtools</span> view <span class="at">-H</span> /path/to/sample.bam <span class="kw">|</span> <span class="fu">grep</span> <span class="st">'^@SQ'</span> <span class="kw">|</span> <span class="fu">head</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a> <span class="fu">grep</span> <span class="at">-v</span> <span class="st">'^#'</span> Homo_sapiens.GRCh38.113.gff3 <span class="kw">|</span> <span class="fu">cut</span> <span class="at">-f1</span> <span class="kw">|</span> <span class="fu">head</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Replace the BAM placeholder with a real path. Verify assembly and sequence naming before attempting coordinate conversions.</p>
+</section>
+<section id="voila-cannot-open-results" class="level2" data-number="11.4">
+<h2 data-number="11.4" class="anchored" data-anchor-id="voila-cannot-open-results"><span class="header-section-number">11.4</span> VOILA cannot open results</h2>
+<p>Check that the splice graph, ΔPSI Zarr and coverage files belong to the same comparison and compatible software version. Confirm the requested port is not already occupied.</p>
+</section>
+</section>
+<section id="reproducibility-checklist" class="level1" data-number="12">
+<h1 data-number="12"><span class="header-section-number">12</span> Reproducibility checklist</h1>
+<p>Record the final MAJIQ/VOILA version and Git revision if available, Python version, reference assembly and release, STAR alignment provenance, strandedness, exact sample manifests, build and quantification parameters, selected group prefixes, output logs, and downstream significance thresholds. Retain the original configuration and record any changes made when rerunning the protocol.</p>
+</section>
+<section id="references" class="level1" data-number="13">
+<h1 data-number="13"><span class="header-section-number">13</span> References</h1>
+<ul>
+<li><a href="https://majiq.biociphers.org/app_download/">MAJIQ academic download</a></li>
+<li><a href="https://ftp.ensembl.org/pub/release-113/gff3/homo_sapiens/">Ensembl release 113 human GFF3</a></li>
+<li>Vaquero-Garcia et al.&nbsp;(2016). A new view of transcriptome complexity and regulation through the lens of local splicing variations. <em>eLife</em>.</li>
+<li>Vaquero-Garcia et al.&nbsp;(2023). RNA splicing analysis using heterogeneous and large RNA-seq datasets. <em>Nature Communications</em>.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/marniemaddock\.github\.io\/Public-Protocols\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/MarnieMaddock/Public-Protocols/blob/main/analysis/MAJIQ - Alternative Splicing Analysis.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/MarnieMaddock/Public-Protocols/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

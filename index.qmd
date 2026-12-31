@@ -1,11 +1,101 @@
 ---
-title: "Public-Protocols"
+toc: false
+page-layout: full
+editor: source
 ---
 
-This is a Quarto website.
+::: {.home-intro}
 
-To learn more about Quarto websites visit <https://quarto.org/docs/websites>.
+Laboratory protocols, computational workflows and research software developed by Marnie Maddock.
 
-```{r}
-1 + 1
-```
+:::
+
+::::: {.home-grid}
+
+::: {.home-card}
+
+## {{< fa flask >}} Lab Work
+
+---
+
+[Immunocytochemistry](lab-work/Immunocytochemistry.qmd)
+
+:::
+
+::: {.home-card}
+
+## {{< fa code >}} Research Software
+
+---
+
+[MitoClassify](software/mitoclassify.qmd)
+
+[ProntoPCR](software/prontopcr.qmd)
+
+[FRDA Transcriptomic Atlas](software/FRDAatlas.qmd)
+
+:::
+
+::: {.home-card}
+
+## {{< fa chart-line >}} Data Analysis
+
+---
+
+[RNA-seq Analysis (HPC nfcore/rnaseq pipeline)](https://marniemaddock.github.io/gadi-rnaseq-pipeline/)
+
+[Differential Transcript Usage (Isoform Switching) - Part 1 (R)](<analysis/Isoform Switch Analysis - Part 1 (R) - Build switchAnalyzeRlist and Extract ORF and AA FASTA.qmd>)
+
+[Differential Transcript Usage (Isoform Switching) - Part 2 (Ubuntu)](<analysis/Isoform Switch Analysis - Part 2 (Ubuntu) - External Protein Predictions.qmd>)
+
+[Differential Transcript Usage (Isoform Switching) - Part 3 (R)](<analysis/Isoform Switch Analysis - Part 3 (R) - DTU Analysis and Visualisation.qmd>)
+
+[Alternative Splicing Analysis - MAJIQ](<analysis/MAJIQ - Alternative Splicing Analysis.qmd>)
+
+[Proteomics Processing and Analysis - MaxQuant](<analysis/Proteomics Processing and Analysis.qmd>)
+
+:::
+
+::: {.home-card}
+
+## {{< fa microscope >}} FIJI (ImageJ) Macros
+
+---
+
+[How to Make a FIJI Macro Tutorial](https://marniemaddock.github.io/FIJI-macro-tutorial/FIJI-macro-tutorial.html)
+
+[Convert LIF to TIFF](https://github.com/MarnieMaddock/Lif-to-Tif)
+
+[Image Filename Randomiser](https://github.com/MarnieMaddock/Image-Filename-Randomiser)
+
+[Neuron Confluency (Incucyte Images)](https://github.com/MarnieMaddock/Neuron_Confluence)
+
+[Neurite Outgrowth Analysis](https://github.com/MarnieMaddock/Neurite-Analysis-NeuronJ)
+
+[Double Positive Nuclei (Fluorescence Images)](https://github.com/MarnieMaddock/Double-Positive-Nuclei)
+
+[Double Positive Nuclei - with checks/pauses (Fluorescence Images)](https://github.com/MarnieMaddock/Double-Positive-Nuclei-With-Checks)
+
+[Double and Triple Positive Nuclei - with checks/pauses (Fluorescence Images)](https://github.com/MarnieMaddock/Double-Triple-Positive-Nuclei-With-Checks)
+
+[Mitochondrial Morphology](https://github.com/MarnieMaddock/MitochondrialMorphology)
+
+[Mitochondrial Flux](https://github.com/MarnieMaddock/MitoFlux-Crossing-Counter)
+
+[Mitochondrial Velocity (Modified KymoAnalyzer)](https://github.com/MarnieMaddock/Mito-Velocity-KymoAnalyzer)
+
+[Mitochondrial Density and Distribution Within Neurites](https://github.com/MarnieMaddock/Mito-Density-Distribution-Spacing-Within-Neurite)
+
+[Neurite Beading Analysis](https://github.com/MarnieMaddock/Neurite-Beading-Analysis-Macro)
+
+[Mitochondrial Morphology Annotation for Ground Truth Dataset Generation](https://github.com/MarnieMaddock/Mito-Labelling-GroundTruth)
+
+:::
+
+:::::
+
+::: {.home-footer}
+
+[{{< fa brands github >}} GitHub](https://github.com/MarnieMaddock)
+
+:::

@@ -1,1 +1,385 @@
-/* css styles */
+/* Colour palette: Deep Ocean */
+:root {
+  --primary: #164E63;
+  --accent: #287D8E;
+  --primary-dark: #0E3746;
+  --accent-light: #EAF4F6;
+  --code-bg: #F8FAFC;
+}
+
+/* General typography */
+body {
+  font-family: 'Arial', sans-serif;
+  line-height: 1.6;
+  background-color: #FFFFFF;
+  color: #30343B;
+}
+
+/* Headings */
+h1, h2, h3, h4 {
+  color: var(--primary);
+}
+
+/* Table of contents */
+.toc, #TOC {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+
+/* Inline code */
+:not(pre) > code {
+  background-color: var(--code-bg);
+  color: var(--primary-dark);
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+
+/* Code blocks */
+pre {
+  background-color: var(--code-bg);
+  border: 1px solid #DDE2E7;
+  border-radius: 5px;
+}
+
+/* Navigation bar */
+.navbar {
+  background-color: var(--primary) !important;
+  border-bottom: 2px solid var(--primary-dark);
+}
+
+/* Navigation text */
+.navbar .nav-link,
+.navbar .navbar-brand {
+  color: white !important;
+}
+
+/* Navigation hover */
+.navbar .nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+}
+
+/* Dropdown menu */
+.navbar .dropdown-menu {
+  background-color: white;
+  border: 1px solid #DDE2E7;
+}
+
+/* Dropdown items */
+.navbar .dropdown-menu .dropdown-item {
+  color: var(--primary-dark) !important;
+  background-color: white;
+}
+
+/* Dropdown hover */
+.navbar .dropdown-menu .dropdown-item:hover {
+  background-color: var(--accent-light) !important;
+  color: var(--primary-dark) !important;
+}
+
+/* Hyperlinks */
+a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
+}
+
+/* Note callout box */
+.callout-note {
+  border-left: 4px solid var(--accent) !important;
+  background-color: white;
+}
+
+/* Note callout header */
+.callout-note .callout-header,
+.callout-note .callout-title {
+  background-color: var(--accent-light) !important;
+  color: var(--primary-dark);
+}
+
+/* Tables */
+thead {
+  background-color: var(--accent-light);
+  color: var(--primary-dark);
+}
+
+/* Horizontal dividers */
+hr {
+  border-color: var(--accent);
+  opacity: 0.4;
+}
+
+/* Page footer */
+.nav-footer {
+  background-color: var(--code-bg);
+  border-top: 1px solid #DDE2E7;
+  color: var(--primary-dark);
+}
+
+/* Selected text */
+::selection {
+  background-color: var(--accent-light);
+  color: var(--primary-dark);
+}
+
+/* =========================================
+   HOMEPAGE
+   ========================================= */
+
+/* Hide redundant page title */
+body:has(.home-intro) #title-block-header {
+  display: none;
+}
+
+/* Homepage introduction */
+.home-intro {
+  text-align: center;
+  max-width: 900px;
+  margin: 20px auto 30px;
+  padding: 10px 20px;
+}
+
+.home-intro p {
+  font-size: 1rem;
+  color: #525D65;
+  line-height: 1.6;
+  margin-bottom: 5px;
+}
+
+/* Author */
+.home-author {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+/* Card grid */
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 1100px;
+  margin: 0 auto 30px;
+}
+
+/* Individual cards */
+.home-card {
+  background-color: #FFFFFF;
+  border: 1px solid #D5E3E7;
+  border-top: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 3px 10px rgba(14, 55, 70, 0.06);
+  transition: transform 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.home-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 18px rgba(14, 55, 70, 0.10);
+}
+
+/* Card headings */
+.home-card h2 {
+  color: var(--primary);
+  font-size: 1.25rem !important;
+  font-weight: 600;
+  border-bottom: none !important;
+  margin-top: 0 !important;
+  margin-bottom: 12px;
+  padding-bottom: 0;
+}
+
+/* Card icons */
+.home-card h2 .fa,
+.home-card h2 .fa-solid,
+.home-card h2 svg {
+  color: var(--accent);
+  margin-right: 8px;
+}
+
+/* Card descriptions */
+.home-card p {
+  color: #525D65;
+  font-size: 0.95rem;
+  margin-bottom: 10px;
+}
+
+.home-card p:last-child {
+  margin-bottom: 0;
+}
+
+/* Card links */
+.home-card a {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.home-card a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* Card dividers */
+.home-card hr {
+  border-color: #D5E3E7;
+  opacity: 1;
+  margin: 15px 0;
+}
+
+/* Homepage footer */
+.home-footer {
+  max-width: 1100px;
+  text-align: center;
+  padding: 20px 0;
+  margin: 20px auto 0;
+  border-top: 1px solid #D5E3E7;
+  font-size: 0.85rem;
+}
+
+.home-footer a {
+  color: var(--primary);
+  font-weight: 400;
+}
+
+/* Mobile layout */
+@media (max-width: 768px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .home-card {
+    padding: 20px;
+  }
+
+  .home-intro {
+    padding: 10px;
+    margin-bottom: 20px;
+  }
+}
+
+
+/* Compact homepage layout */
+body:has(.home-intro) main.content {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.home-intro {
+  max-width: 1100px;
+  margin: 10px auto 20px !important;
+  padding: 0 15px !important;
+}
+
+.home-intro p {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.home-grid {
+  margin-top: 0 !important;
+  margin-bottom: 20px;
+  gap: 20px;
+}
+
+.home-card {
+  padding: 20px;
+}
+
+.home-card p {
+  margin-bottom: 8px;
+}
+
+.home-card hr {
+  margin: 12px 0;
+}
+
+/* =========================================
+   SOFTWARE OVERVIEW PAGES
+   ========================================= */
+
+.software-intro {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #525D65;
+  margin-bottom: 20px;
+}
+
+/* Resource links */
+.software-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.software-links p {
+  margin: 0;
+}
+
+/* Resource buttons */
+a.software-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: white;
+  color: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 5px;
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+a.software-button:hover {
+  background-color: var(--accent-light);
+  color: var(--primary-dark);
+  text-decoration: none;
+}
+
+/* Primary application button */
+a.software-button-primary {
+  background-color: var(--primary);
+  color: white;
+}
+
+a.software-button-primary:hover {
+  background-color: var(--primary-dark);
+  color: white;
+}
+
+/* Application screenshots */
+.software-preview {
+  margin: 25px auto;
+  text-align: center;
+}
+
+.software-preview img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #D5E3E7;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(14, 55, 70, 0.08);
+}
+
+/* Mobile layout */
+@media (max-width: 768px) {
+  .software-links {
+    gap: 8px;
+  }
+
+  a.software-button {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+}

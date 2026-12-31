@@ -1,0 +1,55 @@
+---
+title: "ProntoPCR"
+subtitle: "Efficient qPCR Data Analysis Software"
+toc: false
+page-layout: full
+editor: source
+---
+
+::: {.software-intro}
+
+ProntoPCR is an open-source R Shiny application for the analysis and visualisation of quantitative real-time PCR (qPCR) and reverse transcription quantitative PCR (RT-qPCR) data. The application integrates gene expression calculations, statistical analysis and data visualisation within an interactive graphical interface, without requiring programming experience.
+
+:::
+
+::: {.software-links}
+
+[{{< fa arrow-up-right-from-square >}} Launch Application](https://marniem.shinyapps.io/ProntoPCR/){.software-button .software-button-primary}
+
+[{{< fa book-open >}} User Handbook](https://marniemaddock.github.io/ProntoPCR/){.software-button}
+
+[{{< fa brands github >}} GitHub](https://github.com/MarnieMaddock/ProntoPCR){.software-button}
+
+[{{< fa file-lines >}} Publication](https://joss.theoj.org/papers/10.21105/joss.09949){.software-button}
+
+:::
+
+
+## Key Features
+
+- Automated normalisation to housekeeping genes.
+- Calculation of ΔCq, ΔΔCq, 2^−ΔCq^ and 2^−ΔΔCq^.
+- Integrated statistical analysis.
+- Interactive and customisable data visualisation.
+- Export of calculated data, statistical results and publication-ready figures.
+- Online and local installation options.
+
+## Availability
+
+ProntoPCR is freely available as an online application or can be installed locally as an R package. The local installation enables offline analysis once installed.
+
+Detailed installation instructions, example datasets and analytical workflows are available in the [ProntoPCR Handbook](https://marniemaddock.github.io/ProntoPCR/).
+
+## Publication and Citation
+
+If you use ProntoPCR in your research, please cite the associated publication:
+
+Maddock, M. L., Dottori, M., & Nettel-Aguirre, A. (2026). ProntoPCR: Efficient qPCR Data Analysis Software. *Journal of Open Source Software, 11*(122), 9949. https://doi.org/10.21105/joss.09949
+
+## Developers
+
+Marnie L. Maddock, Mirella Dottori and Alberto Nettel-Aguirre.
+
+## Licence
+
+ProntoPCR is distributed under the [MIT Licence](https://github.com/MarnieMaddock/ProntoPCR/blob/main/LICENSE).

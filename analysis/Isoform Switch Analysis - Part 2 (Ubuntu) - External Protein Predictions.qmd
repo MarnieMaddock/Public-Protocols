@@ -1,0 +1,2813 @@
+---
+title: "Isoform Switch Analysis – Part 2 (Ubuntu) - External Protein Predictions"
+format:
+  html:
+    toc: true
+    toc-location: right
+    toc-depth: 3
+    toc-title: "Contents"
+    toc-expand: 1
+---
+
+## Overview
+
+Following differential transcript usage analysis in Part 1, nucleotide and amino acid sequences are extracted for isoforms belonging to significantly switching genes. These sequences are used as inputs for external bioinformatic tools to predict transcript- and protein-specific functional features.
+
+External predictions are performed in an Ubuntu environment using Windows Subsystem for Linux (WSL). The resulting annotations are subsequently integrated into IsoformSwitchAnalyzeR in Part 3 to assess the predicted functional consequences of isoform switching.
+
+## Required Inputs
+
+| Input | Description |
+|---|---|
+| `*_nt.fasta` | Nucleotide sequences for coding potential analysis |
+| `*_AA_complete.fasta` | Amino acid sequences for protein feature predictions |
+| `*_AA*.fasta` | Split amino acid FASTA files for tools requiring smaller inputs |
+
+## External Prediction Tools
+
+| Tool | Input sequence | Predicted feature |
+|---|---|---|
+| CPAT | Nucleotide | Coding potential |
+| PfamScan | Amino acid | Conserved protein domains |
+| SignalP 6.0 | Amino acid | Signal peptides |
+| NetSurfP-2.0 | Amino acid | Secondary structure, solvent accessibility and intrinsic disorder |
+| DeepLoc 2.1 | Amino acid | Subcellular localisation |
+| DeepTMHMM | Amino acid | Transmembrane topology |
+
+## 1. Ubuntu Environment and Directory Configuration
+
+External prediction tools are installed in separate software environments using Conda, Mamba, Micromamba or Python virtual environments, depending on their individual software dependencies.
+
+### 1.1 Install Ubuntu (First-Time Setup Only)
+
+1. Click the Windows Start menu or press the Windows key.
+2. Type PowerShell into the search bar.
+3. Right-click Windows PowerShell.
+4. Select Run as administrator.
+5. Click Yes when prompted to allow changes to your device.
+
+Run the following command in Windows PowerShell as administrator:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Output:
+
+```powershell
+PS C:\WINDOWS\system32> wsl --install -d Ubuntu
+Installing: Virtual Machine Platform
+Virtual Machine Platform has been installed.
+Installing: Windows Subsystem for Linux
+Windows Subsystem for Linux has been installed.
+Installing: Ubuntu
+Ubuntu has been installed.
+The requested operation is successful. Changes will not be effective until the system is rebooted.
+PS C:\WINDOWS\system32>
+```
+
+This tells Windows: install WSL2 and download Ubuntu (the most common Linux distribution).Restart your computer when it asks. After reboot, open the Ubuntu app from your Start menu. The first time, it will take a few minutes to install. You’ll be asked to create a Linux username and password. After reboot, you’ll see Ubuntu in your Start menu. That’s the Linux environment where you install and run the bioinformatics tools.
+
+### 1.2 Install System Dependencies
+
+Open Ubuntu and run these commands to install the tools:
+
+```bash
+sudo apt update
+sudo apt upgrade -y
+sudo apt install -y wget curl git bzip2
+```
+sudo = run as administrator (it will ask for your password again). This updates all the default system software.
+
+### 1.3 Install Miniconda
+
+Install Miniconda (package manager). This is how to easily install CPC2/CPAT, Pfam, SignalP, etc
+
+```bash
+wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+bash Miniconda3-latest-Linux-x86_64.sh
+~/miniconda3/bin/conda init bash
+```
+Press Enter to accept the defaults. Type yes when it asks if you want to initialize. When done, close Ubuntu and reopen it. Then test with:
+
+
+```bash
+conda --version
+```
+
+Output:
+
+```bash
+conda 25.7.0
+```
+
+If prompted by Conda, review and accept the Anaconda repository Terms of Service, subject to institutional licensing requirements.
+
+```bash
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+```
+
+### 1.4 Install Mamba
+
+Mamba is used to accelerate package installation and dependency resolution.
+
+```bash
+conda activate base
+conda install -y -c conda-forge mamba
+```
+Separate software environments are created for each external prediction tool to minimise dependency conflicts and accommodate tool-specific Python and software requirements.
+
+### 1.5 Define the Working Directory
+
+Define the directory containing the nucleotide and amino acid FASTA files generated in Part 1.
+
+```bash
+DTU_DIR="/mnt/c/Users/marni/University of Wollongong/UOW-RB00962-MitoMorph - General/PHD/Experiments/25MM29 (Isoforms RNASeq)/DTU_results"
+
+cd "$DTU_DIR"
+```
+All sections use the DTU_DIR variable defined in Section 1. If you open a new Ubuntu terminal, you will need to define this variable again.
+
+Check that the required FASTA files are present:
+
+```bash
+ls -lh *nt.fasta
+ls -lh *_AA_complete.fasta
+```
+
+The following five datasets are included in the analysis:
+
+| Dataset | Cell type | Donor background |
+|---|---|---|
+| `Maddock_SN_FA1` | Sensory neurons | FA1 |
+| `Maddock_SN_FA2` | Sensory neurons | FA2 |
+| `Maddock_NCC_FA1` | Neural crest cells | FA1 |
+| `Maddock_NCC_FA2` | Neural crest cells | FA2 |
+| `Maddock_LMN_FA2` | Lower motor neurons | FA2 |
+
+## 2. CPAT: Coding Potential Analysis
+
+### 2.1 Overview
+
+The Coding Potential Assessment Tool (CPAT) predicts the protein-coding potential of transcript nucleotide sequences using a logistic regression model incorporating four sequence-based features:
+
+- Open reading frame (ORF) length.
+- ORF coverage.
+- Fickett score.
+- Hexamer usage bias.
+
+Human-specific reference models are used, with a coding probability threshold of 0.364, as recommended by the CPAT developers (Wang et al., 2013).
+
+- **Coding:** Coding probability ≥ 0.364.
+- **Non-coding:** Coding probability < 0.364.
+
+**Input:** Nucleotide FASTA files.
+
+**Output:** Transcript-level coding potential predictions.
+
+### 2.2 Installation
+
+Create a dedicated Conda environment for CPAT:
+
+```bash
+conda activate base
+mamba create -y -n cpat-env -c conda-forge -c bioconda python=3.10 cpat
+conda activate cpat-env
+```
+
+Verify the installation:
+
+```bash
+cpat.py --help
+```
+
+### 2.3 Download Human Reference Models
+
+Download the human-specific hexamer frequency table and logistic regression model.
+
+```bash
+mkdir -p ~/cpat_models
+cd ~/cpat_models
+
+wget -O Human_Hexamer.tsv \
+  https://sourceforge.net/projects/rna-cpat/files/v1.2.2/prebuilt_model/Human_Hexamer.tsv/download
+
+wget -O Human_logitModel.RData \
+  https://sourceforge.net/projects/rna-cpat/files/v1.2.2/prebuilt_model/Human_logitModel.RData/download
+```
+
+Verify that the reference files have been downloaded:
+
+```bash
+ls -lh ~/cpat_models
+```
+
+Output:
+
+```bash
+Human_Hexamer.tsv  Human_logitModel.RData
+```
+
+
+### 2.4 Run CPAT Across All Datasets
+
+Activate the CPAT environment and navigate to the directory containing the nucleotide FASTA files.
+
+```bash
+# Activate env where CPAT is installed
+conda activate cpat-env
+
+# Go to the folder with your nt FASTA files
+cd "$DTU_DIR"
+```
+
+Run CPAT for each nucleotide FASTA file:
+
+```bash
+for fasta in *nt.fasta; do
+    [ -f "$fasta" ] || continue
+    prefix=$(basename "$fasta" .fasta)
+    echo "=== Running CPAT for $prefix ==="
+
+    cpat.py -g "$fasta" \
+            -x ~/cpat_models/Human_Hexamer.tsv \
+            -d ~/cpat_models/Human_logitModel.RData \
+            -o "${prefix}_cpat"
+done
+```
+
+### 2.5 Check Output Files
+
+Check that the CPAT output files have been generated for each dataset.
+
+```bash
+ls -lh *_cpat.ORF_prob.best.tsv
+```
+
+Inspect the first three lines of each output file:
+
+```bash
+for file in *_cpat.ORF_prob.best.tsv; do
+    echo "=== $file ==="
+    head -n 3 "$file"
+done
+```
+
+#### Generate CPAT Summary Files (Optional)
+
+Convert the raw CPAT `ORF_prob.best.tsv` output into a simplified tab-delimited summary file containing transcript identifiers, sequence features, coding probabilities and predicted coding classifications.
+
+The human-specific coding probability threshold of 0.364 is applied.
+
+```bash
+cd "$DTU_DIR"
+
+for file in *_cpat.ORF_prob.best.tsv; do
+    [ -f "$file" ] || continue
+    prefix="${file%_cpat.ORF_prob.best.tsv}"
+
+    python3 - <<PY
+import csv
+
+inp = "${prefix}_cpat.ORF_prob.best.tsv"
+out = "${prefix}_cpat.txt"
+cutoff = 0.364
+
+with open(inp, newline='') as f, open(out, 'w', newline='') as g:
+    r = csv.DictReader(f, delimiter='\t')
+    w = csv.writer(g, delimiter='\t')
+    w.writerow(['ID','mRNA_size','ORF_size','Fickett_score','Hexamer_score','coding_prob','class'])
+    for row in r:
+        probS = row.get('Coding_prob','')
+        prob = float(probS) if probS not in ('', None) else None
+        clss = 'NA' if prob is None else ('coding' if prob >= cutoff else 'noncoding')
+        w.writerow([row['seq_ID'], row['mRNA'], row['ORF'], row['Fickett'], row['Hexamer'], prob, clss])
+
+print("Wrote", out)
+PY
+
+    head -n 2 "${prefix}_cpat.txt"
+done
+```
+
+The resulting `_cpat.txt` files provide simplified summaries for inspection and quality control. The original `ORF_prob.best.tsv` files are retained for downstream integration into IsoformSwitchAnalyzeR in Part 3.
+
+### 2.6 Output Interpretation
+
+The `ORF_prob.best.tsv` output contains the coding potential prediction associated with the highest-scoring predicted ORF for each transcript.
+
+Key output columns include:
+
+| Column | Description |
+|---|---|
+| `seq_ID` | Transcript identifier |
+| `mRNA` | Transcript length |
+| `ORF` | Predicted ORF length |
+| `Fickett` | Fickett score |
+| `Hexamer` | Hexamer usage score |
+| `Coding_prob` | Predicted coding probability |
+
+Transcripts are classified using the human-specific coding probability threshold:
+
+- **Coding:** Coding probability ≥ 0.364.
+- **Non-coding:** Coding probability < 0.364.
+
+The original CPAT output files are retained without modification. Output formatting and integration into the `switchAnalyzeRlist` object are performed in Part 3 using `analyzeCPAT()`.
+
+Deactivate the CPAT environment:
+
+```bash
+conda deactivate
+```
+
+## 3. PfamScan: Protein Domain Analysis
+
+### 3.1 Overview
+
+PfamScan identifies conserved protein domains and families within amino acid sequences using profile hidden Markov models (HMMs) from the Pfam database. HMMER is used to identify sequence matches against the Pfam-A database.
+
+Sequence-level and domain-level E-value thresholds of 1 × 10⁻⁵ are applied.
+
+- **Input:** Amino acid FASTA files generated in Part 1.
+- **Output:** Predicted protein domain annotations, including domain identities, amino acid coordinates, alignment scores and E-values.
+- **Downstream analysis:** Identification of predicted protein domain gains and losses associated with isoform switching.
+
+### 3.2 Create the PfamScan Environment
+
+Navigate to the `DTU_results` directory and create a folder for PfamScan outputs.
+
+```bash
+cd "$DTU_DIR"
+mkdir -p hidden
+
+# Create a dedicated environment for PfamScan and HMMER
+conda create -y -n pfam-env -c conda-forge -c bioconda perl hmmer wget tar gzip
+conda activate pfam-env
+```
+
+### 3.3 Download PfamScan
+
+Download the PfamScan Perl script and associated software bundle from EMBL-EBI.
+
+```bash
+mkdir -p ~/pfam
+cd ~/pfam
+
+# Download the full PfamScan bundle
+wget https://ftp.ebi.ac.uk/pub/databases/Pfam/Tools/PfamScan.tar.gz
+
+# Extract the software bundle
+tar -xvzf PfamScan.tar.gz
+
+# Move into the PfamScan directory
+cd PfamScan
+
+# Make the main script executable
+chmod +x pfam_scan.pl
+```
+
+### 3.4 Download and Index the Pfam-A Database
+
+Download the Pfam-A HMM database and associated metadata.
+
+```bash
+cd ~/pfam/PfamScan
+
+# Download the Pfam-A database
+wget https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz
+wget https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.dat.gz
+
+# Decompress the database files
+gunzip Pfam-A.hmm.gz
+gunzip Pfam-A.hmm.dat.gz
+
+# Generate binary HMM database indexes
+hmmpress Pfam-A.hmm
+```
+
+The `hmmpress` command generates four binary index files required for efficient HMMER searches:
+
+- `Pfam-A.hmm.h3f`
+- `Pfam-A.hmm.h3i`
+- `Pfam-A.hmm.h3m`
+- `Pfam-A.hmm.h3p`
+
+Check that the database and associated index files are present.
+
+```bash
+ls -lh ~/pfam/PfamScan/Pfam-A.hmm*
+```
+
+### 3.5 Install Additional Perl Dependencies
+
+Install the additional Perl packages required by PfamScan.
+
+```bash
+conda activate pfam-env
+
+# Core dependencies required by PfamScan
+conda install -y -c conda-forge -c bioconda \
+  perl-moose \
+  perl-ipc-run \
+  perl-list-moreutils \
+  perl-try-tiny \
+  perl-namespace-autoclean \
+  perl-class-load \
+  perl-module-runtime \
+  perl-json \
+  perl-uri \
+  perl-libwww-perl
+
+# Configure PfamScan paths
+export PFAM_HOME="$HOME/pfam"
+export PERL5LIB="$PFAM_HOME/PfamScan"
+```
+
+Verify the installation.
+
+```bash
+"$PFAM_HOME/PfamScan/pfam_scan.pl" -help
+```
+
+### 3.6 Create the PfamScan Batch Script
+
+The following batch script automates protein domain prediction across all datasets.
+
+The script:
+
+- Checks whether Conda is available.
+- Activates the PfamScan environment.
+- Downloads PfamScan if it is not already installed.
+- Downloads the Pfam-A database if it is not already present.
+- Generates HMMER database indexes if required.
+- Processes complete amino acid FASTA files.
+- Processes and concatenates split FASTA files where complete FASTAs are unavailable.
+- Skips existing prediction outputs unless a forced rerun is requested.
+- Saves prediction outputs and associated log files.
+
+Navigate to the `DTU_results` directory and create a shell script named `run_pfam_pipeline.sh`.
+
+```bash
+cd "$DTU_DIR"
+nano run_pfam_pipeline.sh
+```
+
+Paste the following code into the script.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# === CONFIG ===
+DTU_DIR="$(pwd)"
+TOOL_DIR="${DTU_DIR}/hidden"
+LOG_DIR="${DTU_DIR}/object_summaries"
+PFAM_HOME="${HOME}/pfam"
+PFAM_BUNDLE_URL="https://ftp.ebi.ac.uk/pub/databases/Pfam/Tools/PfamScan.tar.gz"
+PFAM_DB_URL_BASE="https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release"
+CONDA_ENV="pfam-env"
+FORCE="${FORCE:-0}"
+
+mkdir -p "${TOOL_DIR}" "${LOG_DIR}" "${PFAM_HOME}"
+
+# Make 'conda activate' work inside this script
+if ! command -v conda >/dev/null 2>&1; then
+  echo "[ERROR] conda not found on PATH."
+  exit 1
+fi
+
+eval "$(conda shell.bash hook)"
+conda activate "${CONDA_ENV}"
+
+export PERL5LIB="${PFAM_HOME}/PfamScan"
+
+# --- Install PfamScan bundle if missing ---
+cd "${PFAM_HOME}"
+
+if [[ ! -d "${PFAM_HOME}/PfamScan" ]]; then
+  echo "[INFO] Downloading PfamScan bundle..."
+  wget -q "${PFAM_BUNDLE_URL}" -O PfamScan.tar.gz
+  tar -xzf PfamScan.tar.gz
+  rm -f PfamScan.tar.gz
+  chmod +x "${PFAM_HOME}/PfamScan/pfam_scan.pl"
+else
+  echo "[INFO] PfamScan already present."
+fi
+
+# --- Get & index Pfam-A HMMs if missing ---
+cd "${PFAM_HOME}/PfamScan"
+
+if [[ ! -f "Pfam-A.hmm" ]]; then
+  echo "[INFO] Downloading Pfam-A.hmm and .dat (large; one-time)..."
+  wget -q "${PFAM_DB_URL_BASE}/Pfam-A.hmm.gz" -O Pfam-A.hmm.gz
+  wget -q "${PFAM_DB_URL_BASE}/Pfam-A.hmm.dat.gz" -O Pfam-A.hmm.dat.gz
+  gunzip Pfam-A.hmm.gz Pfam-A.hmm.dat.gz
+fi
+
+if [[ ! -f "Pfam-A.hmm.h3f" || ! -f "Pfam-A.hmm.h3i" || ! -f "Pfam-A.hmm.h3m" || ! -f "Pfam-A.hmm.h3p" ]]; then
+  echo "[INFO] Indexing Pfam-A.hmm with hmmpress..."
+  hmmpress Pfam-A.hmm
+else
+  echo "[INFO] hmmpress indexes already present."
+fi
+
+# --- Run PfamScan across datasets ---
+cd "${DTU_DIR}"
+shopt -s nullglob
+
+run_pfam_one() {
+  local fasta="$1"
+  local out="$2"
+  local log="$3"
+
+  echo "    pfam_scan.pl -fasta ${fasta}"
+
+  "${PFAM_HOME}/PfamScan/pfam_scan.pl" \
+    -fasta "${fasta}" \
+    -dir   "${PFAM_HOME}/PfamScan" \
+    -e_seq 1e-5 -e_dom 1e-5 \
+    -outfile "${out}" \
+    > "${log}" 2>&1
+}
+
+# --- Process complete amino acid FASTAs ---
+echo "[INFO] Scanning *_AA_complete.fasta where available..."
+
+for faa in *__AA_complete.fasta; do
+  [[ -e "$faa" ]] || continue
+
+  base="${faa%%__AA_complete.fasta}"
+  out="${TOOL_DIR}/${base}_pfam.txt"
+  log="${LOG_DIR}/${base}_pfam.log"
+
+  if [[ "${FORCE}" != "1" && -s "${out}" ]]; then
+    echo "[SKIP] ${base}: ${out} already exists."
+    continue
+  fi
+
+  echo "[RUN] ${base}: complete FASTA"
+  run_pfam_one "${faa}" "${out}" "${log}"
+done
+
+# --- Identify datasets containing split FASTAs ---
+echo "[INFO] Scanning datasets that only have subset FASTAs..."
+
+declare -A seen
+
+for subset in *__AA_subset_*_of_*.fasta; do
+  [[ -e "$subset" ]] || continue
+  base="${subset%%__AA_subset_*}"
+  seen["$base"]=1
+done
+
+# --- Process split FASTAs ---
+for base in "${!seen[@]}"; do
+
+  # If a complete FASTA exists, skip subset processing
+  if ls "${base}__AA_complete.fasta" >/dev/null 2>&1; then
+    continue
+  fi
+
+  out="${TOOL_DIR}/${base}_pfam.txt"
+  log="${LOG_DIR}/${base}_pfam.log"
+
+  if [[ "${FORCE}" != "1" && -s "${out}" ]]; then
+    echo "[SKIP] ${base}: ${out} already exists."
+    continue
+  fi
+
+  echo "[RUN] ${base}: subsets -> concat"
+
+  tmpouts=()
+  idx=0
+
+  for faa in "${base}"__AA_subset_*_of_*.fasta; do
+    [[ -e "$faa" ]] || continue
+
+    idx=$((idx+1))
+    tmp="__tmp_${base}_pfam_part_${idx}.txt"
+
+    run_pfam_one "${faa}" "${tmp}" "${log}"
+    tmpouts+=("${tmp}")
+  done
+
+  if [[ ${#tmpouts[@]} -eq 0 ]]; then
+    echo "[WARN] No subset files found for ${base}."
+    continue
+  fi
+
+  # Combine predictions from individual FASTA subsets
+  cat "${tmpouts[@]}" > "${out}"
+
+  # Remove temporary subset output files
+  rm -f "${tmpouts[@]}"
+done
+
+echo "[DONE] PfamScan completed. Outputs in ${TOOL_DIR}/*_pfam.txt"
+```
+
+Save and exit the script:
+
+- Press Ctrl+O to save.
+- Press Enter to confirm the filename.
+- Press Ctrl+X to exit Nano.
+
+### 3.7 Run PfamScan
+
+Navigate to the `DTU_results` directory and make the script executable.
+
+```bash
+cd "$DTU_DIR"
+chmod +x run_pfam_pipeline.sh
+```
+
+Run PfamScan across all datasets.
+
+```bash
+FORCE=1 ./run_pfam_pipeline.sh
+```
+
+Setting `FORCE=1` instructs the script to rerun predictions for all datasets, including those with existing output files.
+
+Alternatively, to resume an incomplete analysis without repeating datasets with existing non-empty output files:
+
+```bash
+./run_pfam_pipeline.sh
+```
+
+### 3.8 Check Output Files
+
+Check that PfamScan output files have been generated.
+
+```bash
+ls -lh "$DTU_DIR"/hidden/*_pfam.txt
+```
+
+Check the associated log files.
+
+```bash
+ls -lh "$DTU_DIR"/object_summaries/*_pfam.log
+```
+
+Inspect the first few lines of each prediction output.
+
+```bash
+for file in "$DTU_DIR"/hidden/*_pfam.txt; do
+    echo "=== $file ==="
+    head -n 10 "$file"
+done
+```
+
+### 3.9 Output Interpretation
+
+PfamScan generates protein domain annotations containing the following information:
+
+| Column | Description |
+|---|---|
+| `seq_id` | Input amino acid sequence identifier |
+| `alignment_start` | Start position of the aligned domain |
+| `alignment_end` | End position of the aligned domain |
+| `envelope_start` | Start position of the domain envelope |
+| `envelope_end` | End position of the domain envelope |
+| `hmm_acc` | Pfam HMM accession number |
+| `hmm_name` | Pfam domain or protein family name |
+| `type` | Pfam annotation type |
+| `hmm_start` | Start position within the HMM |
+| `hmm_end` | End position within the HMM |
+| `hmm_length` | Length of the HMM |
+| `bit_score` | Alignment bit score |
+| `E_value` | E-value of the identified match |
+| `significant` | Pfam significance indicator |
+| `clan` | Associated Pfam clan |
+
+### 3.10 Output Location
+
+PfamScan prediction outputs are stored in:
+
+```text
+DTU_results/
+├── hidden/
+│   └── <dataset>_pfam.txt
+└── object_summaries/
+    └── <dataset>_pfam.log
+```
+
+The original PfamScan prediction files are retained for downstream integration into IsoformSwitchAnalyzeR in Part 3.
+
+Protein domain annotations are subsequently processed using custom R functions to map amino acid domain coordinates to transcript and genomic coordinates.
+
+### 3.11 Reusing an Existing PfamScan Installation
+
+If PfamScan, the Pfam-A database and the associated Conda environment have already been installed, Sections 3.2–3.5 do not need to be repeated.
+
+Navigate to the relevant `DTU_results` directory and execute the existing batch script.
+
+```bash
+conda activate pfam-env
+
+cd "$DTU_DIR"
+
+FORCE=1 ./run_pfam_pipeline.sh
+```
+
+The batch script automatically checks for the presence of PfamScan, the Pfam-A database and HMMER indexes before commencing predictions.
+
+Deactivate the environment after completing the analysis.
+
+```bash
+conda deactivate
+```
+
+## 4. SignalP 6.0: Signal Peptide Prediction
+
+
+### 4.1 Overview
+
+SignalP 6.0 predicts the presence, type and cleavage sites of N-terminal signal peptides within protein sequences. These predictions are used to identify potential gains or losses of signal peptides associated with isoform switching.
+
+SignalP version 6.0h is run using the Fast prediction model and the eukaryotic organism setting.
+
+- **Input:** Amino acid FASTA files generated in Part 1.
+- **Output:** Predicted signal peptide classifications, prediction probabilities and cleavage sites.
+- **Downstream analysis:** Identification of predicted signal peptide gains and losses associated with isoform switching.
+
+### 4.2 Install Micromamba
+
+Open Ubuntu and install Micromamba.
+
+```bash
+cd ~
+
+# Download and unpack the Micromamba binary
+curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
+
+# Move the binary to a permanent location
+sudo mv bin/micromamba /usr/local/bin/micromamba
+
+# Enable Micromamba for the current shell
+eval "$(micromamba shell hook --shell=bash)"
+
+# Check the installed version
+micromamba --version
+```
+
+Output:
+
+```bash
+(base) marnie@UOW-1VHZCK3:~$ micromamba --version
+2.3.2
+```
+
+### 4.3 Create the SignalP Environment
+
+Create a dedicated Python 3.10 environment for SignalP 6.0 to maintain compatibility with its software dependencies (newer versions like 3.12/3.13 won’t work).
+
+```bash
+micromamba create -y -n signalp6 python=3.10 -c conda-forge
+
+micromamba activate signalp6
+
+# Verify the Python version
+python -V
+```
+
+The Python version should be 3.10.x.
+
+### 4.4 Download SignalP 6.0
+
+SignalP 6.0 is distributed by DTU Health Technology and requires a software download request.
+
+1. Navigate to https://services.healthtech.dtu.dk/service.php?SignalP-6.0
+2. Navigate to the Software Downloads section.
+3. Select version 6.0h.
+4. Select the Fast Linux package.
+5. Complete the software download request form.
+6. Copy the download link provided by email.
+
+Download the software package in Ubuntu using the supplied link.
+
+```bash
+cd ~
+
+wget "<DOWNLOAD_LINK>"
+```
+
+Replace `<DOWNLOAD_LINK>` with the unique download link received from DTU.
+
+Verify that the downloaded package is present.
+
+```bash
+ls -lh ~/signalp-6.0*.tar.gz
+```
+
+The downloaded file should be named:
+
+```text
+signalp-6.0h.fast.tar.gz
+```
+
+### 4.5 Unpack and Install SignalP 6.0
+
+Activate the SignalP environment and extract the downloaded software package.
+
+```bash
+micromamba activate signalp6
+
+# Extract the software package
+tar xzf ~/signalp-6.0h.fast.tar.gz -C ~/
+
+# Navigate to the package directory
+cd ~/signalp6_*/signalp-6-package
+
+# Install SignalP into the Python environment
+pip install .
+
+# Test the command-line interface
+signalp6 --help
+```
+
+### 4.6 Copy Amino Acid FASTAs into the Linux Workspace
+
+Create a local directory for the amino acid FASTA files.
+
+Copying files into the Linux filesystem can improve file access performance under WSL (rather than going between Onedrive and linux).
+
+```bash
+# Create a local directory for amino acid FASTAs
+mkdir -p ~/fastas
+
+# Copy complete amino acid FASTA files
+cp -v "$DTU_DIR"/*_AA_complete.fasta ~/fastas/
+```
+
+Check that the files have been copied successfully.
+
+```bash
+ls -lh ~/fastas | head
+```
+
+Note: The original SignalP execution loop reads directly from the Windows-mounted `DTU_results` directory. Therefore, this local copying step is optional.
+
+### 4.7 Configure SignalP Model Weights
+
+During the original installation, the SignalP model weights needed to be manually copied into the installed Python package directory.
+
+Identify the available model weight files.
+
+```bash
+find ~/signalp6_* -maxdepth 3 -type f -name "*.pt" -o -name "*model*pt"
+```
+
+Define the destination directory for the model weights.
+
+```bash
+DEST="$HOME/.local/share/mamba/envs/signalp6/lib/python3.10/site-packages/signalp/model_weights"
+
+mkdir -p "$DEST"
+```
+
+Copy the Fast model weights into the destination directory.
+
+```bash
+cp -v "$HOME/signalp6_fast/signalp-6-package/models/distilled_model_signalp6.pt" "$DEST"/
+
+ls -lh "$DEST"
+```
+
+The model weight file used is:
+
+```text
+distilled_model_signalp6.pt
+```
+
+If the Micromamba environment is installed in a different location, adjust the destination directory accordingly.
+
+### 4.8 Resolve NumPy Compatibility
+
+SignalP 6.0 requires compatibility with its original Python dependencies. During the original installation, NumPy was downgraded to a version below 2.0.
+
+```bash
+micromamba activate signalp6
+
+micromamba install -y "numpy<2" -c conda-forge
+```
+
+Verify the installed NumPy version.
+
+```bash
+python - <<'PY'
+import numpy as np
+print("NumPy:", np.__version__)
+PY
+```
+
+The installed NumPy version should be below 2.0, such as 1.26.x.
+
+### 4.9 Run SignalP 6.0 Across All Datasets
+
+Activate the SignalP environment.
+
+```bash
+eval "$(micromamba shell hook --shell=bash)"
+
+micromamba activate signalp6
+```
+
+Define the input directory and create a local output directory.
+
+```bash
+WIN_DIR="$DTU_DIR"
+
+mkdir -p ~/SignalP
+```
+
+Run SignalP across all complete amino acid FASTA files.
+
+```bash
+for fa in "$WIN_DIR"/*_AA_complete.fasta; do
+  base=$(basename "$fa")
+  ds=${base%_AA_complete.fasta}
+  out=~/SignalP/${ds}_signalp6
+  mkdir -p "$out"
+
+  signalp6 --fastafile "$fa" --organism euk --format txt --mode fast \
+           --output_dir "$out"
+done
+```
+
+The following analytical parameters are applied:
+
+| Parameter | Setting | Description |
+|---|---|---|
+| `--fastafile` | Complete amino acid FASTA | Input protein sequences |
+| `--organism` | `euk` | Eukaryotic organism model |
+| `--format` | `txt` | Text output format |
+| `--mode` | `fast` | Fast prediction model |
+| `--output_dir` | Dataset-specific directory | Prediction output location |
+
+### 4.10 Transfer SignalP Outputs
+
+Following completion of the predictions, move the SignalP output directory from the Linux filesystem into `DTU_results`.
+
+```bash
+WIN_DIR="$DTU_DIR"
+
+mv ~/SignalP "$WIN_DIR/"
+```
+
+The resulting directory structure is:
+
+```text
+DTU_results/
+└── SignalP/
+    ├── <dataset>_signalp6/
+    │   └── prediction_results.txt
+    ├── <dataset>_signalp6/
+    │   └── prediction_results.txt
+    └── ...
+```
+
+If a `SignalP` directory already exists within `DTU_results`, inspect its contents before transferring new predictions to avoid conflicts with existing outputs.
+
+### 4.11 Check Output Files
+
+List the SignalP output directories.
+
+```bash
+ls -lh "$DTU_DIR/SignalP"
+```
+
+Identify the prediction result files.
+
+```bash
+find "$DTU_DIR/SignalP" -type f -name "prediction_results.txt"
+```
+
+Inspect the first few lines of each prediction result file.
+
+```bash
+find "$DTU_DIR/SignalP" -type f -name "prediction_results.txt" \
+    -exec head -n 5 {} \;
+```
+
+Count the number of prediction result files.
+
+```bash
+find "$DTU_DIR/SignalP" -type f -name "prediction_results.txt" | wc -l
+```
+
+Each dataset should have a corresponding prediction result file following successful completion.
+
+### 4.12 Output Interpretation
+
+SignalP 6.0 provides predicted signal peptide classifications, classification probabilities and cleavage site predictions.
+
+For the eukaryotic organism setting, the principal classifications are:
+
+| Classification | Description |
+|---|---|
+| `SP` | Predicted Sec/SPI signal peptide |
+| `OTHER` | No predicted signal peptide |
+
+The original `prediction_results.txt` files are retained for downstream integration into IsoformSwitchAnalyzeR using `analyzeSignalP()` in Part 3.
+
+### 4.13 Reusing an Existing SignalP Installation
+
+If SignalP 6.0 and its associated Micromamba environment have already been installed, Sections 4.2–4.8 do not need to be repeated.
+
+Activate the existing environment.
+
+```bash
+eval "$(micromamba shell hook --shell=bash)"
+
+micromamba activate signalp6
+
+signalp6 --help
+```
+
+Define the input and output directories.
+
+```bash
+IN_DIR="$DTU_DIR"
+OUT_BASE=~/SignalP
+
+mkdir -p "$OUT_BASE"
+```
+
+Run SignalP across all complete amino acid FASTA files.
+
+```bash
+for fa in "$IN_DIR"/*_AA_complete.fasta; do
+  base=$(basename "$fa")
+  ds=${base%_AA_complete.fasta}
+  out="${OUT_BASE}/${ds}_signalp6"
+
+  mkdir -p "$out"
+
+  signalp6 --fastafile "$fa" --organism euk --format txt --mode fast \
+           --output_dir "$out"
+done
+```
+
+Transfer the output directory into `DTU_results`.
+
+```bash
+mv ~/SignalP "$IN_DIR/"
+```
+
+Proceed to Section 4.11 to verify the output files.
+
+Deactivate the environment after completing the analysis.
+
+```bash
+micromamba deactivate
+```
+
+## 5. NetSurfP-3.0: Protein Structure and Disorder Prediction
+
+
+### 5.1 Overview
+
+NetSurfP-3.0 predicts residue-level structural features of proteins from their amino acid sequences, including:
+
+- Relative solvent accessibility (RSA).
+- Absolute solvent accessibility (ASA).
+- Secondary structure.
+- Intrinsic disorder.
+- Backbone dihedral angles (phi and psi).
+
+NetSurfP-3.0 uses the ESM-1b protein language model to generate protein sequence representations, eliminating the requirement for computationally intensive sequence homology searches used by earlier versions of NetSurfP.
+
+- **Input:** Amino acid FASTA files generated in Part 1.
+- **Output:** Residue-level protein structural predictions in CSV format.
+- **Downstream analysis:** Assessment of predicted changes in protein structural features and intrinsically disordered regions associated with isoform switching.
+
+### 5.2 Install System Dependencies
+
+Open Ubuntu and install the system dependencies required by NetSurfP-3.0.
+
+```bash
+sudo apt update
+
+sudo apt install -y wget unzip python3 python3-pip python3-venv
+```
+### 5.3 Download NetSurfP-3.0
+
+NetSurfP-3.0 is distributed by DTU Health Tech and requires a software download request.
+
+1. Navigate to https://services.healthtech.dtu.dk/services/NetSurfP-3.0/
+2. Request the NetSurfP-3.0 Linux software package.
+3. Complete the software download request form.
+4. Open the unique download link received by email.
+5. Download `netsurfp-3.0.Linux.zip` from the download directory.
+6. Download and review the accompanying software licence.
+
+The Linux installation archive is approximately 2 GB.
+
+#### 5.3.1 Download the Installation Archive
+
+Download the ZIP archive through a web browser to the Windows Downloads directory and copy it into the Ubuntu home directory.
+
+Locate the downloaded ZIP file:
+
+```bash
+ls -lh /mnt/c/Users/marni/Downloads/*netsurfp*
+```
+
+Replace `marni` with your Windows username where appropriate.
+
+Install the basic system prerequisites:
+
+```bash
+sudo apt update
+sudo apt install -y unzip
+```
+
+Copy the ZIP archive into the Ubuntu home directory:
+
+```bash
+cd ~
+cp "/mnt/c/Users/marni/Downloads/netsurfp-3.0.Linux.zip" ~/
+```
+
+Verify that the downloaded file is a valid ZIP archive:
+
+```bash
+file ~/netsurfp-3.0.Linux.zip
+```
+
+The output should identify the file as `Zip archive data`.
+
+#### 5.3.2 Extract NetSurfP-3.0
+
+Extract the installation archive:
+
+```bash
+cd ~
+unzip netsurfp-3.0.Linux.zip
+```
+
+This may take several minutes due to the size of the model files.
+
+Inspect the extracted directory:
+
+```bash
+cd ~/NetSurfP-3.0_standalone
+ls -lh
+```
+
+The extracted directory should contain the following files and directories:
+
+- `README.md`
+- `environment.yml`
+- `requirements.txt`
+- `setup.py`
+- `nsp3.py`
+- `example.fasta`
+- `models/`
+- `nsp3/`
+
+Inspect the supplied installation instructions and dependency configurations:
+
+```bash
+cat README.md
+cat environment.yml
+cat requirements.txt
+```
+
+### 5.4 Create the NetSurfP-3.0 Conda Environment
+
+NetSurfP-3.0 is distributed with an `environment.yml` file specifying the original software environment and its dependencies.
+
+The supplied environment includes the following key software versions:
+
+| Software | Version |
+|---|---|
+| Python | 3.8.8 |
+| PyTorch | 1.8.0 |
+| Torchvision | 0.9.0 |
+| CUDA Toolkit | 10.0.130 |
+| FAIR-ESM | 0.3.1 |
+| Biopython | 1.78 |
+| Pandas | 1.2.3 |
+
+A dedicated Conda environment is used to maintain compatibility with these older software dependencies and avoid conflicts with other functional prediction tools.
+
+#### 5.4.1 Create the Original Environment
+
+```bash
+cd ~/NetSurfP-3.0_standalone
+conda env create --file environment.yml
+```
+
+This creates a Conda environment named `nsp3`.
+
+Environment creation may take several minutes due to the number and size of the dependencies.
+
+#### 5.4.2 Troubleshooting Unavailable Dependencies
+
+During installation, the following error may occur when Conda attempts to install the pip dependencies:
+
+```text
+ERROR: Could not find a version that satisfies the requirement install==1.3.4
+ERROR: No matching distribution found for install==1.3.4
+
+CondaEnvException: Pip failed
+```
+
+The package `install==1.3.4` is included in the supplied `environment.yml` but is not listed in the dedicated NetSurfP-3.0 `requirements.txt`.
+
+If this error occurs, create a modified environment configuration excluding this unavailable dependency.
+
+First, check whether the Conda environment was created:
+
+```bash
+conda env list
+```
+
+If `nsp3` is listed, the existing environment can be updated without recreating it.
+
+Create a corrected copy of the environment configuration:
+
+```bash
+cd ~/NetSurfP-3.0_standalone
+sed '/^[[:space:]]*- install==1\.3\.4[[:space:]]*$/d' environment.yml > environment_fixed.yml
+```
+
+Verify the modification:
+
+```bash
+diff -u environment.yml environment_fixed.yml
+```
+
+The only difference should be the removal of:
+
+```text
+- install==1.3.4
+```
+
+Update the existing Conda environment:
+
+```bash
+conda env update --name nsp3 --file environment_fixed.yml
+```
+
+If the `nsp3` environment was not created, create it using the corrected configuration instead:
+
+```bash
+conda env create --file environment_fixed.yml
+```
+
+The original `environment.yml` is retained for reproducibility.
+
+::: {.callout-note}
+A Conda token file warning referring to `~/.conda/aau_token_host` may also appear. If dependency resolution and installation continue successfully, this warning is non-blocking.
+:::
+
+#### 5.4.3 Activate and Verify the Environment
+
+Once environment creation or updating has completed successfully, activate the environment:
+
+```bash
+conda activate nsp3
+```
+
+Verify the Python installation:
+
+```bash
+python --version
+which python
+```
+
+The expected Python version is `3.8.8`.
+
+### 5.5 Install NetSurfP-3.0
+
+Install NetSurfP-3.0 following the instructions provided in the supplied README:
+
+```bash
+conda activate nsp3
+cd ~/NetSurfP-3.0_standalone
+python setup.py install
+python -m pip install -r requirements.txt
+```
+
+#### 5.5.1 Verify the Installed Dependencies
+
+Verify PyTorch and CUDA availability:
+
+```bash
+python -c "import torch; print('PyTorch:', torch.__version__); print('CUDA available:', torch.cuda.is_available())"
+```
+PyTorch 1.8.0 has installed successfully. CUDA available: False means PyTorch cannot currently access a compatible NVIDIA GPU.
+
+This is not necessarily a problem, as NetSurfP-3.0 may be able to run using the CPU, although predictions will take considerably longer.
+
+
+Verify FAIR-ESM:
+
+```bash
+python -c "import esm; print('ESM imported successfully')"
+```
+ESM imported successfully
+
+
+Verify Biopython:
+
+```bash
+python -c "import Bio; print('Biopython:', Bio.__version__)"
+```
+
+Output: Biopython: 1.78
+
+Check the installed package dependencies:
+
+```bash
+python -m pip check
+```
+Output: No broken requirements found.
+
+
+#### 5.5.2 Verify the Model Files
+
+Inspect the supplied model directory:
+
+```bash
+ls -lh ~/NetSurfP-3.0_standalone/models/
+```
+
+Confirm that the NetSurfP-3.0 model file exists:
+
+```bash
+test -f ~/NetSurfP-3.0_standalone/models/nsp3.pth && echo "NetSurfP-3.0 model found"
+```
+
+### 5.6 Test NetSurfP-3.0
+
+Before running predictions across all datasets, test the installation using the example amino acid FASTA file supplied with NetSurfP-3.0.
+
+#### 5.6.1 Check Available Computing Resources
+
+NetSurfP-3.0 supports GPU acceleration but can also be run using CPU inference.
+
+Check whether CUDA is available:
+
+```bash
+python -c "import torch; print('CUDA available:', torch.cuda.is_available()); print('GPU count:', torch.cuda.device_count())"
+```
+
+If no compatible GPU is available, proceed using CPU inference. NVIDIA drivers are not required for CPU-based predictions.
+
+Check available RAM and CPU resources:
+
+```bash
+free -h
+nproc
+```
+
+#### 5.6.2 Inspect NetSurfP Command-Line Arguments
+
+```bash
+conda activate nsp3
+cd ~/NetSurfP-3.0_standalone
+python nsp3.py --help
+```
+
+The available command-line arguments are:
+
+| Argument | Description |
+|---|---|
+| `-i` | Input FASTA file path |
+| `-o` | Output path |
+| `-m` | Model data path |
+| `-w` | Worker ID |
+| `-gpu` | GPU configuration |
+
+#### 5.6.3 Run the Example FASTA
+
+Run the supplied example FASTA using CPU inference:
+
+```bash
+conda activate nsp3
+cd ~/NetSurfP-3.0_standalone
+mkdir -p test_cpu
+time python nsp3.py -m models/nsp3.pth -i example.fasta -o test_cpu
+```
+
+A separate output directory is used to avoid overwriting the example results supplied with the software.
+
+Inspect the generated output files recursively:
+
+```bash
+find test_cpu/ -type f -printf '%p (%s bytes)\n'
+```
+
+NetSurfP-3.0 generates a job-specific subdirectory within the
+specified output directory.
+
+Successful execution is indicated by the following messages:
+
+- Loaded model, starting predictions.
+- Finished predictions.
+- Total time elapsed.
+
+CPU-based execution was successfully validated using the supplied
+example FASTA file with PyTorch 1.8.0 and Python 3.8.8, without GPU acceleration.
+The example prediction should complete successfully before proceeding with batch predictions.
+
+
+NetSurfP-3.0 generates a job-specific subdirectory containing:
+
+- A combined CSV file containing residue-level predictions for all submitted sequences.
+- A combined NetSurfP text file.
+- JSON prediction files.
+- Individual sequence-specific prediction directories.
+- A summary JSON file.
+- A prediction log file.
+- A compressed ZIP archive containing prediction outputs.
+
+For the example prediction, the combined CSV file is located at:
+
+```text
+test_cpu/01/01.csv
+```
+
+Inspect the combined CSV file:
+
+```bash
+head -n 5 test_cpu/01/01.csv
+```
+
+The combined CSV contains protein sequence identifiers, amino acid residues, residue positions, solvent accessibility, secondary structure predictions, backbone angles and intrinsic disorder probabilities.
+
+The combined CSV file will be used for downstream integration with IsoformSwitchAnalyzeR in Part 3.
+
+CPU-based prediction was successfully validated using the supplied example FASTA file without GPU acceleration.
+
+### 5.7 Validate Input FASTA Files
+
+NetSurfP-3.0 accepts amino acid sequences and applies the following default input restrictions:
+
+- Maximum of 5,000 sequences per input FASTA file.
+- Maximum of 10 million amino acid residues per input FASTA file.
+- Valid amino acid residue characters.
+
+Before running batch predictions, quantify the number of sequences, total amino acid residues, sequence lengths and potentially unsupported residue characters in each complete amino acid FASTA file.
+
+Activate the NetSurfP environment and navigate to the DTU results directory:
+
+```bash
+conda activate nsp3
+cd "$DTU_DIR"
+```
+
+Run the following FASTA quality control script:
+
+```bash
+python - <<'PY'
+from pathlib import Path
+from Bio import SeqIO
+from collections import Counter
+
+files = sorted(Path(".").glob("*_AA_complete.fasta"))
+standard_aa = set("ACDEFGHIKLMNPQRSTVWY")
+
+if not files:
+    raise SystemExit("No complete AA FASTA files found.")
+
+print(f"{'Dataset':<35} {'Sequences':>10} {'Residues':>12} {'Mean AA':>10} {'Max AA':>10} {'Nonstandard AA':>20}")
+print("-" * 105)
+
+for fasta in files:
+    records = list(SeqIO.parse(fasta, "fasta"))
+    lengths = [len(record.seq) for record in records]
+    total = sum(lengths)
+    nonstandard = Counter(
+        aa for record in records
+        for aa in str(record.seq).upper()
+        if aa not in standard_aa
+    )
+    dataset = fasta.name.removesuffix("__AA_complete.fasta") if hasattr(str, "removesuffix") else fasta.name.replace("__AA_complete.fasta", "")
+    mean_length = total / len(records) if records else 0
+    max_length = max(lengths, default=0)
+    invalid = ", ".join(f"{aa}:{n}" for aa, n in sorted(nonstandard.items())) or "None"
+
+    print(f"{dataset:<35} {len(records):>10,} {total:>12,} {mean_length:>10.1f} {max_length:>10,} {invalid:>20}")
+
+    if not records:
+        print("  WARNING: No sequences found.")
+    if len(records) > 5000:
+        print("  WARNING: Exceeds the default sequence limit.")
+    if total > 10000000:
+        print("  WARNING: Exceeds the default residue limit.")
+    if nonstandard:
+        print("  WARNING: Check nonstandard residue compatibility.")
+    if len({record.id for record in records}) != len(records):
+        print("  WARNING: Duplicate sequence identifiers detected.")
+PY
+```
+
+Review the output before proceeding with batch predictions. Input files exceeding the configured limits may need to be divided into smaller FASTA files.
+
+### 5.8 Create the NetSurfP-3.0 Batch Script
+
+The following batch script runs NetSurfP-3.0 sequentially on complete amino acid FASTA files.
+
+The script automatically:
+
+- Identifies complete amino acid FASTA files.
+- Creates dataset-specific output directories.
+- Checks for existing prediction outputs.
+- Skips datasets with complete predictions unless FORCE is enabled.
+- Records execution time and resource usage.
+- Validates prediction coverage against the input FASTA.
+- Copies the combined CSV to a standardised output location.
+- Continues to the next dataset if a prediction fails.
+- Reports the number of completed, skipped and failed datasets.
+
+Sequential execution is used to minimise memory consumption during CPU-based predictions.
+
+#### 5.8.1 Configure the Environment
+
+Activate the NetSurfP-3.0 environment.
+
+```bash
+conda activate nsp3
+cd "$DTU_DIR"
+```
+
+Ensure that the DTU results directory is exported as an environment variable so that it is accessible to Python scripts.
+
+```bash
+export DTU_DIR
+```
+
+#### 5.8.2 Create the Batch Script
+
+Create a new Bash script.
+
+```bash
+nano run_netsurfp_batch.sh
+```
+
+Paste the following script into the file.
+
+```bash
+#!/usr/bin/env bash
+
+set -o pipefail
+shopt -s nullglob
+
+# Configuration
+DTU_DIR="${DTU_DIR:-$(pwd)}"
+NSP_DIR="$HOME/NetSurfP-3.0_standalone"
+MODEL="$NSP_DIR/models/nsp3.pth"
+OUT_ROOT="$DTU_DIR/NetSurfP"
+PYTHON=python
+FORCE="${FORCE:-0}"
+PREFIX="${PREFIX:-}"
+
+mkdir -p "$OUT_ROOT"
+
+# Check installation and input directory
+if [[ ! -f "$NSP_DIR/nsp3.py" ]]; then
+    echo "ERROR: NetSurfP-3.0 installation not found."
+    exit 1
+fi
+
+if [[ ! -f "$MODEL" ]]; then
+    echo "ERROR: NetSurfP-3.0 model not found."
+    exit 1
+fi
+
+if [[ ! -d "$DTU_DIR" ]]; then
+    echo "ERROR: DTU results directory not found."
+    exit 1
+fi
+
+# Identify input FASTA files
+fastas=("$DTU_DIR"/"$PREFIX"*_AA_complete.fasta)
+
+if [[ ${#fastas[@]} -eq 0 ]]; then
+    echo "ERROR: No matching complete AA FASTA files found."
+    exit 1
+fi
+
+# Validate prediction coverage
+validate_predictions() {
+    "$PYTHON" - "$1" "$2" <<'PY'
+import sys
+import csv
+from collections import Counter
+from Bio import SeqIO
+
+fasta, output = sys.argv[1:3]
+records = list(SeqIO.parse(fasta, "fasta"))
+expected = {r.id: len(r.seq) for r in records}
+observed = Counter()
+
+if not records or len(expected) != len(records):
+    print("ERROR: Empty FASTA or duplicate sequence identifiers.")
+    sys.exit(1)
+
+with open(output) as f:
+    reader = csv.DictReader(f, skipinitialspace=True)
+    required = {"id", "n", "disorder"}
+    if not required.issubset(reader.fieldnames or []):
+        print("ERROR: Required CSV columns are missing.")
+        sys.exit(1)
+
+    for row in reader:
+        seq_id = row["id"].lstrip(">").split()[0]
+        observed[seq_id] += 1
+
+missing = expected.keys() - observed.keys()
+unexpected = observed.keys() - expected.keys()
+incorrect = sum(observed.get(k, 0) != v for k, v in expected.items())
+
+print("Submitted sequences:", len(expected))
+print("Predicted sequences:", len(observed))
+print("Expected residues:", sum(expected.values()))
+print("Predicted residues:", sum(observed.values()))
+print("Missing sequences:", len(missing))
+print("Unexpected sequences:", len(unexpected))
+print("Incorrect residue counts:", incorrect)
+
+if missing or unexpected or incorrect:
+    sys.exit(1)
+
+print("Prediction coverage QC: PASSED")
+PY
+}
+
+# Initialise counters
+completed=0
+skipped=0
+failed=0
+total=${#fastas[@]}
+start_time=$(date +%s)
+
+echo "NetSurfP-3.0 batch prediction"
+echo "Input directory: $DTU_DIR"
+echo "Datasets: $total"
+echo "Started: $(date)"
+echo
+
+# Process datasets sequentially
+for fasta in "${fastas[@]}"; do
+    base=$(basename "$fasta")
+    dataset="${base%_AA_complete.fasta}"
+    dataset="${dataset%_}"
+
+    out_dir="$OUT_ROOT/${dataset}_netsurfp_out"
+    out_csv="$OUT_ROOT/${dataset}_netsurfp.csv"
+    log_file="$OUT_ROOT/${dataset}_netsurfp.log"
+    raw_csv="$out_dir/01/01.csv"
+
+    echo "========================================"
+    echo "Dataset: $dataset"
+    echo "Started: $(date)"
+
+    # Skip previously validated combined CSV
+    if [[ "$FORCE" != "1" && -s "$out_csv" ]]; then
+        if validate_predictions "$fasta" "$out_csv"; then
+            echo "Skipping: Complete predictions already exist."
+            ((skipped+=1))
+            continue
+        fi
+    fi
+
+    # Reuse existing raw prediction output
+    if [[ "$FORCE" != "1" && -s "$raw_csv" ]]; then
+        if validate_predictions "$fasta" "$raw_csv"; then
+            if cp "$raw_csv" "$out_csv"; then
+                echo "Reused existing NetSurfP-3.0 predictions."
+                ((skipped+=1))
+                continue
+            fi
+        fi
+    fi
+
+    # Preserve incomplete or previous output directories
+    if [[ -d "$out_dir" ]]; then
+        backup="${out_dir}_backup_$(date +%Y%m%d_%H%M%S)"
+        mv "$out_dir" "$backup" || {
+            echo "ERROR: Could not preserve previous output."
+            ((failed+=1))
+            continue
+        }
+    fi
+
+    mkdir -p "$out_dir"
+
+    # Run NetSurfP-3.0
+    if (
+        cd "$NSP_DIR" || exit 1
+        /usr/bin/time -v "$PYTHON" nsp3.py \
+            -m "$MODEL" \
+            -i "$fasta" \
+            -o "$out_dir"
+    ) 2>&1 | tee "$log_file"; then
+
+        if [[ -s "$raw_csv" ]] &&
+           validate_predictions "$fasta" "$raw_csv" 2>&1 | tee -a "$log_file"; then
+
+            if cp "$raw_csv" "$out_csv"; then
+                echo "Completed: $dataset" | tee -a "$log_file"
+                ((completed+=1))
+            else
+                echo "ERROR: Could not copy combined CSV." | tee -a "$log_file"
+                ((failed+=1))
+            fi
+        else
+            echo "ERROR: Prediction coverage QC failed." | tee -a "$log_file"
+            ((failed+=1))
+        fi
+    else
+        echo "ERROR: NetSurfP-3.0 failed for $dataset" | tee -a "$log_file"
+        ((failed+=1))
+    fi
+
+    echo "Finished: $(date)"
+    echo "Progress: $((completed + skipped + failed))/$total"
+    echo
+done
+
+# Final summary
+end_time=$(date +%s)
+elapsed=$((end_time - start_time))
+
+echo "========================================"
+echo "NetSurfP-3.0 batch summary"
+echo "Total datasets: $total"
+echo "Completed: $completed"
+echo "Skipped: $skipped"
+echo "Failed: $failed"
+echo "Elapsed time: $((elapsed / 3600))h $(((elapsed % 3600) / 60))m $((elapsed % 60))s"
+echo "Finished: $(date)"
+
+if [[ "$failed" -gt 0 ]]; then
+    exit 1
+fi
+```
+
+Save and close the script using `Ctrl + O`, `Enter` and `Ctrl + X`.
+
+#### 5.8.3 Make the Script Executable
+
+```bash
+chmod +x run_netsurfp_batch.sh
+```
+
+Check the script for Bash syntax errors.
+
+```bash
+bash -n run_netsurfp_batch.sh
+```
+
+No output indicates that no Bash syntax errors were detected.
+
+### 5.9 Run Batch Predictions
+
+Activate the NetSurfP-3.0 environment and navigate to the DTU results directory.
+
+```bash
+conda activate nsp3
+cd "$DTU_DIR"
+```
+
+#### 5.9.1 Run All Datasets
+
+```bash
+./run_netsurfp_batch.sh
+```
+
+#### 5.9.2 Run Selected Datasets
+
+To restrict predictions to datasets with a particular filename prefix, specify the PREFIX variable.
+
+```bash
+PREFIX="Maddock_" ./run_netsurfp_batch.sh
+```
+
+Only complete amino acid FASTA files beginning with the specified prefix will be processed.
+
+Previously completed datasets will be skipped after their prediction coverage has been validated.
+
+#### 5.9.3 Force Predictions to be Repeated
+
+To repeat predictions for previously completed datasets:
+
+```bash
+FORCE=1 ./run_netsurfp_batch.sh
+```
+
+Previous raw output directories are preserved as timestamped backup directories.
+
+### 5.10 Check Output Files
+
+List the combined prediction CSV files.
+
+```bash
+ls -lh "$DTU_DIR"/NetSurfP/*_netsurfp.csv
+```
+
+List the associated batch prediction log files.
+
+```bash
+ls -lh "$DTU_DIR"/NetSurfP/*_netsurfp.log
+```
+
+Inspect the first few lines of each prediction file.
+
+```bash
+for file in "$DTU_DIR"/NetSurfP/*_netsurfp.csv; do
+    [ -f "$file" ] || continue
+    echo "=== $file ==="
+    head -n 5 "$file"
+done
+```
+
+Inspect the final lines of each log file.
+
+```bash
+for file in "$DTU_DIR"/NetSurfP/*_netsurfp.log; do
+    [ -f "$file" ] || continue
+    echo "=== $file ==="
+    tail -n 10 "$file"
+done
+```
+
+Each successfully processed dataset should have a corresponding combined CSV output.
+
+Prediction coverage is automatically assessed during batch processing by comparing protein identifiers and residue counts between the input FASTA and combined CSV.
+
+### 5.11 Output Interpretation
+
+NetSurfP-3.0 generates residue-level structural predictions for each input protein sequence.
+
+| Feature | Description |
+|---|---|
+| id | Identifier of the input amino acid sequence |
+| seq | Amino acid residue |
+| n | Position within the protein sequence |
+| RSA | Relative solvent accessibility |
+| ASA | Absolute solvent accessibility |
+| Q3 | Three-state secondary structure prediction |
+| Q8 | Eight-state secondary structure prediction |
+| Disorder | Predicted probability of intrinsic disorder |
+| Phi | Predicted backbone phi dihedral angle |
+| Psi | Predicted backbone psi dihedral angle |
+
+These predictions can be used to identify potential differences in protein structural features between differentially used isoforms.
+
+For downstream integration into IsoformSwitchAnalyzeR, the sequence identifier, residue position and intrinsic disorder probability columns are used to identify intrinsically disordered regions.
+
+### 5.12 Output Location
+
+NetSurfP-3.0 prediction outputs are stored in:
+
+```text
+DTU_results/
+├── run_netsurfp_batch.sh
+└── NetSurfP/
+    ├── <dataset>_netsurfp_out/
+    │   └── 01/
+    │       ├── 01.csv
+    │       └── Additional prediction files
+    ├── <dataset>_netsurfp.csv
+    └── <dataset>_netsurfp.log
+```
+
+The original combined CSV is retained within the dataset-specific output directory.
+
+A copy is saved using a standardised dataset-specific filename to simplify downstream integration.
+
+The combined CSV files are imported into IsoformSwitchAnalyzeR using `analyzeNetSurfP3()` in Part 3.
+
+### 5.13 Reusing an Existing NetSurfP-3.0 Installation
+
+If NetSurfP-3.0, its model weights and Conda environment have already been installed, Sections 5.2–5.5 do not need to be repeated.
+
+Activate the existing Conda environment.
+
+```bash
+conda activate nsp3
+```
+
+Verify that NetSurfP-3.0 is accessible.
+
+```bash
+cd ~/NetSurfP-3.0_standalone
+python nsp3.py --help
+ls -lh models/nsp3.pth
+```
+
+Navigate to the relevant DTU results directory and execute the existing batch script.
+
+```bash
+cd "$DTU_DIR"
+./run_netsurfp_batch.sh
+```
+
+Deactivate the Conda environment after completing the analysis.
+
+```bash
+conda deactivate
+```
+
+## 6. DeepLoc 2.1: Subcellular Localisation Prediction
+
+### 6.1 Overview
+
+DeepLoc 2.1 predicts protein subcellular localisation, targeting signals and membrane association from amino acid sequences using protein language models. Only works on Jetts computer with 32 GB RAM.
+
+DeepLoc 2.1 is run using the Fast prediction model and CPU-based processing.
+
+- **Input:** Amino acid FASTA files generated in Part 1.
+- **Output:** Predicted subcellular localisations, localisation probabilities, targeting signals and membrane association.
+- **Downstream analysis:** Assessment of potential changes in protein subcellular localisation associated with isoform switching.
+
+### 6.2 Create the DeepLoc Environment
+
+Open Ubuntu and create a dedicated Conda environment containing Python 3.9.
+
+```bash
+conda create -n deeploc2 python=3.9
+
+conda activate deeploc2
+
+python -V
+```
+
+### 6.3 Download DeepLoc 2.1
+
+DeepLoc 2.1 is distributed by DTU Health Technology and requires a software download request.
+
+1. Navigate to https://services.healthtech.dtu.dk/services/DeepLoc-2.1/
+2. Navigate to the Software Downloads section.
+3. Complete the software download request form.
+4. Copy the unique download link provided by email.
+
+Download the DeepLoc 2.1 software package in Ubuntu.
+
+```bash
+cd ~
+
+wget -O deeploc2.1.tar.gz "<DOWNLOAD_LINK>"
+```
+
+Replace `<DOWNLOAD_LINK>` with the unique download link received from DTU.
+
+Extract the software package.
+
+```bash
+tar -xzf deeploc2.1.tar.gz
+
+cd deeploc2_package
+```
+
+### 6.4 Install DeepLoc 2.1
+
+Activate the DeepLoc environment and install the software package and associated dependencies.
+
+```bash
+conda activate deeploc2
+
+cd ~/deeploc2_package
+
+# Upgrade pip
+pip install --upgrade pip
+
+# Install DeepLoc and its dependencies
+pip install .
+```
+
+Verify that DeepLoc is accessible.
+
+```bash
+which deeploc2
+
+deeploc2 -h
+```
+
+### 6.5 Test the DeepLoc Installation
+
+The DeepLoc software package includes an example amino acid FASTA file (`test.fasta`) that can be used to verify the installation.
+
+Navigate to the DeepLoc package directory.
+
+```bash
+cd ~/deeploc2_package
+```
+
+Run DeepLoc using the Fast prediction model and CPU-based processing.
+
+```bash
+deeploc2 --fasta test.fasta --output outputs/deeploc2_test_fast --model Fast --device cpu
+```
+Output:
+(deeploc2) user@Computer1:~/deeploc2_package$ deeploc2 --fasta test.fasta --output outputs/deeploc2_test_fast --model Fast --device cpu
+Downloading: "https://dl.fbaipublicfiles.com/fair-esm/models/esm1b_t33_650M_UR50S.pt" to /home/user/.cache/torch/hub/checkpoints/esm1b_t33_650M_UR50S.pt
+Downloading: "https://dl.fbaipublicfiles.com/fair-esm/regression/esm1b_t33_650M_UR50S-contact-regression.pt" to /home/user/.cache/torch/hub/checkpoints/esm1b_t33_650M_UR50S-contact-regression.pt
+(deeploc2) user@Computer1:~/deeploc2_package$ ls outputs/deeploc2_test_fast
+results_20251006-203229.csv
+(deeploc2) user@Computer1:~/deeploc2_package$ head -n 10 outputs/deeploc2_test_fast/results_20251006-203229.csv
+Protein_ID,Localizations,Signals,Membrane types,Cytoplasm,Nucleus,Extracellular,Cell membrane,Mitochondrion,Plastid,Endoplasmic reticulum,Lysosome/Vacuole,Golgi apparatus,Peroxisome,Peripheral,Transmembrane,Lipid anchor,Soluble
+sp|P07221|CASQ1_RABIT,Extracellular|Endoplasmic reticulum,Signal peptide,Soluble,0.26899999380111694,0.1404999941587448,0.707099974155426,0.2443999946117401,0.12189999967813492,0.010200000368058681,0.6635000109672546,0.4058000147342682,0.23389999568462372,0.004399999976158142,0.39430001378059387,0.06459999829530716,0.10559999942779541,0.8167999982833862
+sp|P82413|RK19_SPIOL,Plastid,Chloroplast transit peptide,Peripheral|Soluble,0.08579999953508377,0.133200004696846,0.012900000438094139,0.031099999323487282,0.18850000202655792,0.9957000017166138,0.023800000548362732,0.02590000070631504,0.027899999171495438,0.0568000003695488,0.6678000092506409,0.07109999656677246,0.04520000144839287,0.6309000253677368
+sp|P30952|MLS1_YEAST,Peroxisome,Peroxisomal targeting signal,Soluble,0.40220001339912415,0.3111000061035156,0.13449999690055847,0.10530000180006027,0.3305000066757202,0.042399998754262924,0.13379999995231628,0.06419999897480011,0.01759999990463257,0.7369999885559082,0.5723000168800354,0.028999999165534973,0.0333000011742115,0.7875999808311462
+(deeploc2) user@Computer1:~/deeploc2_package$
+
+
+During the first execution, DeepLoc may download the pretrained protein language model weights.
+
+During the original installation, the following ESM-1b model files were downloaded:
+
+```text
+esm1b_t33_650M_UR50S.pt
+esm1b_t33_650M_UR50S-contact-regression.pt
+```
+
+These files were stored within the PyTorch cache directory:
+
+```text
+~/.cache/torch/hub/checkpoints/
+```
+
+Check that the test prediction output was generated.
+
+```bash
+ls outputs/deeploc2_test_fast
+```
+
+Inspect the first few lines of the prediction results.
+
+```bash
+head -n 10 outputs/deeploc2_test_fast/results_*.csv
+```
+
+DeepLoc generates a timestamped CSV file, for example:
+
+```text
+results_20251006-203229.csv
+```
+
+Successful generation of this file confirms that the software and prediction model are operational for the test sequences.
+
+### 6.6 Run DeepLoc Across All Datasets
+
+Activate the DeepLoc environment.
+
+```bash
+conda activate deeploc2
+```
+
+The following batch processing loop:
+
+- Identifies all complete amino acid FASTA files.
+- Creates dataset-specific output directories.
+- Skips datasets with existing prediction results.
+- Reports progress across datasets.
+- Records prediction runtime.
+- Generates dataset-specific log files.
+- Reports unsuccessful predictions.
+
+```bash
+conda activate deeploc2
+set -o pipefail
+
+# Define input and output directories
+in_dir="$DTU_DIR"
+out_dir="$in_dir/DeepLoc2_out"
+
+mkdir -p "$out_dir"
+
+# Identify all complete amino acid FASTA files
+mapfile -t files < <(find "$in_dir" -maxdepth 1 -type f -name "*_AA_complete.fasta" | sort)
+
+total=${#files[@]}
+
+(( total == 0 )) && { echo "No *_AA_complete.fasta files found in: $in_dir"; exit 1; }
+
+i=0
+
+# Run DeepLoc2 across all datasets
+for f in "${files[@]}"; do
+  ((i++))
+
+  base=$(basename "$f" .fasta)
+  out="$out_dir/$base"
+  res_glob="$out"/results_*.csv
+
+  # Skip datasets with existing prediction results
+  if compgen -G "$res_glob" >/dev/null; then
+    echo "[$i/$total] SKIP $base (results exist)"
+    continue
+  fi
+
+  echo "[$i/$total] Running DeepLoc2 on $base (Fast, CPU)"
+
+  mkdir -p "$out"
+
+  # Record start time
+  start=$(date +%s)
+
+  # Run DeepLoc2 and record output in log file
+  deeploc2 --fasta "$f" --output "$out" --model Fast --device cpu 2>&1 | tee "$out/run.log"
+
+  # Record exit status and runtime
+  status=${PIPESTATUS[0]}
+  mins=$(( ( $(date +%s) - start ) / 60 ))
+
+  # Check whether predictions were generated successfully
+  if (( status == 0 )) && compgen -G "$res_glob" >/dev/null; then
+    first_res=$(ls "$out"/results_*.csv | head -n1)
+    echo "    [DONE] Finished $base in ~${mins} min: $first_res"
+  else
+    echo "    [FAIL] Failed $base after ~${mins} min (see $out/run.log)"
+  fi
+done
+```
+
+The following analytical parameters are applied:
+
+| Parameter | Setting | Description |
+|---|---|---|
+| `--fasta` | Complete amino acid FASTA | Input protein sequences |
+| `--output` | Dataset-specific directory | Prediction output location |
+| `--model` | `Fast` | Fast prediction model |
+| `--device` | `cpu` | CPU-based prediction |
+
+Datasets with existing prediction CSV files are automatically skipped.
+
+### 6.7 Check Output Files
+
+List the generated DeepLoc output directories.
+
+```bash
+ls -lh "$DTU_DIR/DeepLoc2_out"
+```
+
+Identify all prediction result files.
+
+```bash
+find "$DTU_DIR/DeepLoc2_out" -type f -name "results_*.csv"
+```
+
+Identify all associated log files.
+
+```bash
+find "$DTU_DIR/DeepLoc2_out" -type f -name "run.log"
+```
+
+Inspect the first few lines of each prediction result file.
+
+```bash
+find "$DTU_DIR/DeepLoc2_out" -type f -name "results_*.csv" \
+    -exec head -n 5 {} \;
+```
+
+Inspect the final lines of each log file.
+
+```bash
+find "$DTU_DIR/DeepLoc2_out" -type f -name "run.log" \
+    -exec tail -n 10 {} \;
+```
+
+Count the number of prediction result files.
+
+```bash
+find "$DTU_DIR/DeepLoc2_out" -type f -name "results_*.csv" | wc -l
+```
+
+Each successfully processed dataset should have a corresponding prediction result file.
+
+### 6.8 Output Interpretation
+
+DeepLoc 2.1 generates protein-level predictions of subcellular localisation, targeting signals and membrane association.
+
+Multiple subcellular localisations and targeting signals may be predicted for an individual protein sequence.
+
+The output CSV files contain the following columns:
+
+| Column | Description |
+|---|---|
+| `Protein_ID` | Input protein or transcript sequence identifier |
+| `Localizations` | Predicted subcellular localisation(s) |
+| `Signals` | Predicted protein targeting signal(s) |
+| `Membrane types` | Predicted membrane association type(s) |
+| `Cytoplasm` | Cytoplasmic localisation probability |
+| `Nucleus` | Nuclear localisation probability |
+| `Extracellular` | Extracellular localisation probability |
+| `Cell membrane` | Cell membrane localisation probability |
+| `Mitochondrion` | Mitochondrial localisation probability |
+| `Plastid` | Plastid localisation probability |
+| `Endoplasmic reticulum` | Endoplasmic reticulum localisation probability |
+| `Lysosome/Vacuole` | Lysosomal or vacuolar localisation probability |
+| `Golgi apparatus` | Golgi apparatus localisation probability |
+| `Peroxisome` | Peroxisomal localisation probability |
+| `Peripheral` | Peripheral membrane association probability |
+| `Transmembrane` | Transmembrane association probability |
+| `Lipid anchor` | Lipid anchor association probability |
+| `Soluble` | Soluble protein probability |
+
+The original DeepLoc 2.1 prediction outputs are retained without modification.
+
+DeepLoc 2.1 introduces additional membrane association columns that are not required by the original IsoformSwitchAnalyzeR DeepLoc2 import procedure. The required columns are selected and formatted in Part 3 before integration using `analyzeDeepLoc2()`.
+
+### 6.9 Output Location
+
+DeepLoc 2.1 prediction outputs are stored in:
+
+```text
+DTU_results/
+└── DeepLoc2_out/
+    ├── <dataset>__AA_complete/
+    │   ├── results_<timestamp>.csv
+    │   └── run.log
+    ├── <dataset>__AA_complete/
+    │   ├── results_<timestamp>.csv
+    │   └── run.log
+    └── ...
+```
+
+Each dataset-specific directory retains the complete FASTA filename, excluding the `.fasta` extension.
+
+The timestamped prediction CSV files are used for downstream functional annotation in Part 3.
+
+### 6.10 Hardware Considerations
+
+DeepLoc 2.1 can require substantial computational memory due to its pretrained protein language model.
+
+During the original analysis, successful execution was achieved on a computer with 32 GB RAM using the Fast prediction model and CPU-based processing.
+
+This represents the hardware configuration used during the analysis rather than an established minimum memory requirement.
+
+### 6.11 Reusing an Existing DeepLoc Installation
+
+If DeepLoc 2.1 and its associated Conda environment have already been installed, Sections 6.2–6.5 do not need to be repeated.
+
+Activate the existing environment.
+
+```bash
+conda activate deeploc2
+
+deeploc2 -h
+```
+
+Ensure that the `DTU_DIR` variable is defined for the relevant project directory.
+
+```bash
+echo "$DTU_DIR"
+
+ls -lh "$DTU_DIR"/*_AA_complete.fasta
+```
+
+Proceed directly to Section 6.6 to run DeepLoc across all datasets.
+
+Datasets with existing prediction outputs will be automatically skipped.
+
+Deactivate the environment after completing the analysis.
+
+```bash
+conda deactivate
+```
+
+## 7. DeepTMHMM: Transmembrane Topology Prediction
+
+### 7.1 Overview
+
+DeepTMHMM predicts the presence and topology of transmembrane proteins from amino acid sequences using deep learning. The software identifies transmembrane alpha-helices, transmembrane beta-barrels, signal peptides and intracellular and extracellular protein regions.
+
+DeepTMHMM version 1.0.24 is executed locally using BioLib and Docker.
+
+- **Input:** Amino acid FASTA files generated in Part 1.
+- **Output:** Predicted transmembrane topology and associated protein annotations.
+- **Downstream analysis:** Assessment of potential changes in transmembrane regions and protein topology associated with isoform switching.
+
+### 7.2 Create the DeepTMHMM Environment
+
+Open Ubuntu and create a dedicated Conda environment containing Python 3.9.
+
+```bash
+conda create -n deeptmhmm python=3.9 -y
+
+conda activate deeptmhmm
+
+pip install pybiolib
+```
+
+Verify that BioLib has been installed successfully.
+
+```bash
+biolib --version
+
+python -V
+```
+
+BioLib provides access to the DeepTMHMM application and enables local execution using Docker.
+
+### 7.3 Install Docker
+
+Docker is required to execute DeepTMHMM locally through BioLib.
+
+The official Docker installation instructions for Ubuntu are available at:
+
+https://docs.docker.com/engine/install/ubuntu/
+
+#### 7.3.1 Remove Conflicting Packages
+
+If installing Docker for the first time, remove any conflicting Docker packages.
+
+```bash
+for pkg in docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc; do
+    sudo apt-get remove $pkg
+done
+```
+
+This step is not required if a compatible Docker installation is already present.
+
+#### 7.3.2 Configure the Docker Repository
+
+Update the Ubuntu package index and install the required dependencies.
+
+```bash
+sudo apt-get update
+
+sudo apt-get install ca-certificates curl
+```
+
+Add Docker's official GPG key.
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+    -o /etc/apt/keyrings/docker.asc
+
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+Add the official Docker repository to the Ubuntu package sources.
+
+```bash
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt-get update
+```
+
+#### 7.3.3 Install Docker Engine
+
+Install Docker Engine and its associated components.
+
+```bash
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+Check the status of the Docker service.
+
+```bash
+sudo systemctl status docker
+```
+
+Press `q` to exit the service status display.
+
+#### 7.3.4 Start and Test Docker
+
+Start the Docker service and configure it to start automatically.
+
+```bash
+sudo systemctl start docker
+
+sudo systemctl enable docker
+```
+
+Verify that Docker is functioning correctly by running the example `hello-world` container.
+
+```bash
+sudo docker run hello-world
+```
+
+Successful execution should produce a message containing:
+
+```text
+Hello from Docker!
+```
+
+#### 7.3.5 Configure Docker User Permissions
+
+Allow Docker to be executed without requiring `sudo` for each command.
+
+```bash
+sudo usermod -aG docker "$USER"
+
+newgrp docker
+```
+
+Verify that Docker is accessible to the current user.
+
+```bash
+docker ps
+```
+
+An empty container list is acceptable, provided no permission errors are reported.
+
+Test Docker without `sudo`.
+
+```bash
+docker run hello-world
+```
+
+Note: Membership of the Docker group grants root-equivalent privileges. Only configure this permission where appropriate.
+
+### 7.4 Prepare the DeepTMHMM Workspace
+
+Activate the DeepTMHMM environment.
+
+```bash
+conda activate deeptmhmm
+```
+
+Create a temporary workspace within the Linux filesystem.
+
+```bash
+mkdir -p ~/deeptmhmm_work
+
+cd ~/deeptmhmm_work
+```
+
+The temporary workspace is used to avoid potential issues associated with Windows-mounted directories containing spaces.
+
+During batch processing, each amino acid FASTA file is copied into this workspace before being passed to DeepTMHMM. Prediction outputs are subsequently saved to the original `DTU_results` directory.
+
+### 7.5 Create the DeepTMHMM Batch Script
+
+The following Python script automates DeepTMHMM predictions across all complete amino acid FASTA files.
+
+The script:
+
+- Identifies complete amino acid FASTA files within `DTU_results`.
+- Loads DeepTMHMM version 1.0.24 through BioLib.
+- Creates dataset-specific output directories.
+- Skips datasets with existing non-empty `TMRs.gff3` files.
+- Copies input FASTAs into a temporary Linux workspace.
+- Executes DeepTMHMM locally using Docker.
+- Saves prediction outputs to the original project directory.
+- Reports completed, skipped and failed datasets.
+
+Create a Python script named `run_deeptmhmm_batch.py`.
+
+```bash
+cd ~/deeptmhmm_work
+
+nano run_deeptmhmm_batch.py
+```
+
+Paste the following code into the script.
+
+```python
+#!/usr/bin/env python3
+
+import os, glob, shutil, sys, shlex, traceback
+import biolib
+
+# ----- USER PATHS (Windows path mounted under /mnt/c) -----
+IN_DIR = os.environ.get("DTU_DIR")
+
+if not IN_DIR or not os.path.isdir(IN_DIR):
+    print("ERROR: DTU_DIR is not defined or does not exist.")
+    sys.exit(1)
+
+OUT_ROOT = os.path.join(IN_DIR, "deepTMHMM_out")
+WORKDIR = os.path.expanduser("~/deeptmhmm_work")  # no spaces
+FORCE = False  # set to True to re-run even if outputs exist
+
+os.makedirs(OUT_ROOT, exist_ok=True)
+os.makedirs(WORKDIR, exist_ok=True)
+
+# Find all complete amino acid FASTAs
+fastas = sorted(glob.glob(os.path.join(IN_DIR, "*_AA_complete.fasta")))
+
+if not fastas:
+    print("No *_AA_complete.fasta found under:\n", IN_DIR)
+    sys.exit(1)
+
+# Prepare BioLib application
+biolib.utils.STREAM_STDOUT = True
+app = biolib.load("DTU/DeepTMHMM:1.0.24")
+
+# Extract dataset name from FASTA filename
+def dataset_name(fp):
+    base = os.path.basename(fp)
+    if base.endswith("_AA_complete.fasta"):
+        return base[:-len("_AA_complete.fasta")]
+    return os.path.splitext(base)[0]
+
+# Initialise dataset counters
+n_done, n_skip, n_err = 0, 0, 0
+
+# Run DeepTMHMM across all datasets
+for fasta in fastas:
+    name = dataset_name(fasta)
+    out_dir = os.path.join(OUT_ROOT, name)
+    os.makedirs(out_dir, exist_ok=True)
+
+    # Skip datasets with existing prediction outputs
+    expected = os.path.join(out_dir, "TMRs.gff3")
+
+    if (not FORCE) and os.path.exists(expected) and os.path.getsize(expected) > 0:
+        print(f"[SKIP] {name}: outputs already present at {out_dir}")
+        n_skip += 1
+        continue
+
+    # Copy FASTA to temporary Linux workspace
+    work_fa = os.path.join(WORKDIR, f"{name}__AA_complete.fasta")
+
+    print(f"\n=== Running DeepTMHMM for: {name} ===")
+    print("Input:", fasta)
+    print("Work:", work_fa)
+    print("Out  :", out_dir)
+
+    try:
+        # Copy input FASTA (overwrite if already present)
+        shutil.copy2(fasta, work_fa)
+
+        # Run DeepTMHMM locally using Docker
+        args = f'--fasta {shlex.quote(work_fa)}'
+        job = app.cli(args=args, machine="local")
+
+        # Save prediction outputs to the target directory
+        job.save_files(out_dir)
+
+        # Check that the expected prediction file exists
+        if not os.path.exists(expected) or os.path.getsize(expected) == 0:
+            print(f"WARNING: {expected} missing or empty. Files written:")
+
+            for p in sorted(os.listdir(out_dir)):
+                print(" -", p)
+
+            n_err += 1
+
+        else:
+            print(f"[DONE] Saved: {out_dir}")
+            n_done += 1
+
+    except Exception as e:
+        n_err += 1
+        print(f"[ERROR] Error running {name}: {e}")
+        traceback.print_exc()
+
+# Report final processing summary
+print(f"\nAll done. Completed: {n_done} | Skipped: {n_skip} | Errors: {n_err}")
+print(f"Outputs root: {OUT_ROOT}")
+```
+
+Save and exit the script:
+
+- Press Ctrl+O to save.
+- Press Enter to confirm the filename.
+- Press Ctrl+X to exit Nano.
+
+Verify that the script has been created.
+
+```bash
+ls -lh ~/deeptmhmm_work/run_deeptmhmm_batch.py
+```
+
+### 7.6 Run DeepTMHMM Across All Datasets
+
+Activate the DeepTMHMM environment.
+
+```bash
+conda activate deeptmhmm
+```
+
+Ensure that Docker is running.
+
+```bash
+sudo systemctl start docker
+
+docker ps
+```
+
+Export the project directory variable so that it is accessible to the Python script.
+
+```bash
+export DTU_DIR
+
+echo "$DTU_DIR"
+```
+
+Verify that the input FASTA files are present.
+
+```bash
+ls -lh "$DTU_DIR"/*_AA_complete.fasta
+```
+
+Navigate to the DeepTMHMM workspace and execute the batch script.
+
+```bash
+cd ~/deeptmhmm_work
+
+python run_deeptmhmm_batch.py
+```
+
+The following analytical parameters are applied:
+
+| Parameter | Setting | Description |
+|---|---|---|
+| Software | DeepTMHMM | Transmembrane topology prediction |
+| Version | `1.0.24` | BioLib application version |
+| BioLib application | `DTU/DeepTMHMM:1.0.24` | Version-specific application |
+| Execution | `machine="local"` | Local Docker-based execution |
+| Input | `*_AA_complete.fasta` | Complete amino acid FASTA files |
+| Workspace | `~/deeptmhmm_work` | Temporary Linux workspace |
+| Output | `deepTMHMM_out/` | Dataset-specific prediction outputs |
+| Force rerun | `False` | Skip existing non-empty prediction files |
+
+Progress is displayed in the Ubuntu terminal during processing.
+
+At the end of the analysis, the script reports the number of completed, skipped and failed datasets.
+
+### 7.7 Check Output Files
+
+List the generated DeepTMHMM output directories.
+
+```bash
+ls -lh "$DTU_DIR/deepTMHMM_out"
+```
+
+Identify all transmembrane region annotation files.
+
+```bash
+find "$DTU_DIR/deepTMHMM_out" -type f -name "TMRs.gff3"
+```
+
+Identify all three-line topology prediction files.
+
+```bash
+find "$DTU_DIR/deepTMHMM_out" -type f -name "*.3line"
+```
+
+Inspect the first few lines of each GFF3 annotation file.
+
+```bash
+find "$DTU_DIR/deepTMHMM_out" -type f -name "TMRs.gff3" \
+    -exec head -n 10 {} \;
+```
+
+Count the number of non-empty GFF3 prediction files.
+
+```bash
+find "$DTU_DIR/deepTMHMM_out" -type f -name "TMRs.gff3" -size +0c | wc -l
+```
+
+Each successfully processed dataset is expected to have a corresponding `TMRs.gff3` file.
+
+### 7.8 Output Interpretation
+
+DeepTMHMM predicts protein topology at the amino acid residue level.
+
+The predicted topology states include:
+
+| State | Description |
+|---|---|
+| `I` | Intracellular region |
+| `O` | Extracellular region |
+| `M` | Transmembrane alpha-helix |
+| `B` | Transmembrane beta-strand |
+| `S` | Signal peptide |
+| `P` | Periplasmic region |
+
+DeepTMHMM also assigns an overall protein topology classification.
+
+| Classification | Description |
+|---|---|
+| `GLOB` | Globular protein without predicted transmembrane regions or signal peptides |
+| `SP` | Protein containing a signal peptide |
+| `TM` | Alpha-helical transmembrane protein |
+| `SP+TM` | Alpha-helical transmembrane protein containing a signal peptide |
+| `BETA` | Beta-barrel transmembrane protein |
+
+DeepTMHMM generates multiple output files, including:
+
+| File | Description |
+|---|---|
+| `TMRs.gff3` | Predicted protein topology regions and amino acid coordinates |
+| `predicted_topologies.3line` | Protein sequences and residue-level topology predictions |
+| `*.md` | Prediction summary |
+
+The `TMRs.gff3` files are retained for downstream integration into IsoformSwitchAnalyzeR using `analyzeDeepTMHMM()` in Part 3.
+
+### 7.9 Output Location
+
+DeepTMHMM prediction outputs are stored in:
+
+```text
+DTU_results/
+└── deepTMHMM_out/
+    ├── <dataset>/
+    │   ├── TMRs.gff3
+    │   ├── predicted_topologies.3line
+    │   └── Other prediction outputs
+    ├── <dataset>/
+    │   ├── TMRs.gff3
+    │   ├── predicted_topologies.3line
+    │   └── Other prediction outputs
+    └── ...
+```
+
+The original prediction outputs are retained without modification.
+
+Temporary copies of the input amino acid FASTA files are stored separately within:
+
+```text
+~/deeptmhmm_work/
+```
+
+### 7.10 Reusing an Existing DeepTMHMM Installation
+
+If DeepTMHMM, BioLib and Docker have already been installed, Sections 7.2–7.5 do not need to be repeated.
+
+Activate the existing Conda environment.
+
+```bash
+conda activate deeptmhmm
+```
+
+Ensure that Docker is running.
+
+```bash
+sudo systemctl start docker
+
+docker ps
+```
+
+Ensure that `DTU_DIR` is defined for the relevant project directory.
+
+```bash
+echo "$DTU_DIR"
+
+export DTU_DIR
+```
+
+Navigate to the existing DeepTMHMM workspace.
+
+```bash
+cd ~/deeptmhmm_work
+```
+
+Execute the existing batch script.
+
+```bash
+python run_deeptmhmm_batch.py
+```
+
+Datasets with existing non-empty `TMRs.gff3` files will automatically be skipped.
+
+To force predictions to be repeated for all datasets, open the Python script.
+
+```bash
+nano run_deeptmhmm_batch.py
+```
+
+Change:
+
+```python
+FORCE = False
+```
+
+To:
+
+```python
+FORCE = True
+```
+
+Save the script and rerun the analysis.
+
+```bash
+python run_deeptmhmm_batch.py
+```
+
+Deactivate the environment after completing the analysis.
+
+```bash
+conda deactivate
+```
+
+## 8. Preparation for Part 3
+
+The external prediction outputs generated in Part 2 are retained for integration into IsoformSwitchAnalyzeR in Part 3, which will be run back in R.
+
+Part 3 includes:
+
+- Loading the sequence-containing `switchAnalyzeRlist` objects generated in Part 1.
+- Formatting and integrating external prediction outputs.
+- Classification of alternative splicing events.
+- Analysis of predicted functional consequences of isoform switching.
+- Export of functional consequence summaries and isoform switch visualisations.
