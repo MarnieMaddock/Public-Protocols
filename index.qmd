@@ -90,6 +90,8 @@ Laboratory protocols, computational workflows and research software developed by
 
 [Mitochondrial Morphology Annotation for Ground Truth Dataset Generation](https://github.com/MarnieMaddock/Mito-Labelling-GroundTruth)
 
+[Mitochondrial Membrane Potential Analysis](https://github.com/MarnieMaddock/Mito-Membrane-Potential-Fluorescence)
+
 :::
 
 :::::

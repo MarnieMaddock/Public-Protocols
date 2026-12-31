@@ -60,6 +60,8 @@ website:
             href: https://github.com/MarnieMaddock/Neurite-Beading-Analysis-Macro
           - text: "Mitochondrial Morphology Annotation for Ground Truth Dataset Generation"
             href: https://github.com/MarnieMaddock/Mito-Labelling-GroundTruth
+          - text: "Mitochondrial Membrane Potential Analysis"
+            href: https://github.com/MarnieMaddock/Mito-Membrane-Potential-Fluorescence
 
       - text: "Software"
         menu:

@@ -116,7 +116,7 @@
     "href": "index.html#fiji-imagej-macros",
     "title": "Protocols and Analysis",
     "section": " FIJI (ImageJ) Macros",
-    "text": "FIJI (ImageJ) Macros\n\nHow to Make a FIJI Macro Tutorial\nConvert LIF to TIFF\nImage Filename Randomiser\nNeuron Confluency (Incucyte Images)\nNeurite Outgrowth Analysis\nDouble Positive Nuclei (Fluorescence Images)\nDouble Positive Nuclei - with checks/pauses (Fluorescence Images)\nDouble and Triple Positive Nuclei - with checks/pauses (Fluorescence Images)\nMitochondrial Morphology\nMitochondrial Flux\nMitochondrial Velocity (Modified KymoAnalyzer)\nMitochondrial Density and Distribution Within Neurites\nNeurite Beading Analysis\nMitochondrial Morphology Annotation for Ground Truth Dataset Generation"
+    "text": "FIJI (ImageJ) Macros\n\nHow to Make a FIJI Macro Tutorial\nConvert LIF to TIFF\nImage Filename Randomiser\nNeuron Confluency (Incucyte Images)\nNeurite Outgrowth Analysis\nDouble Positive Nuclei (Fluorescence Images)\nDouble Positive Nuclei - with checks/pauses (Fluorescence Images)\nDouble and Triple Positive Nuclei - with checks/pauses (Fluorescence Images)\nMitochondrial Morphology\nMitochondrial Flux\nMitochondrial Velocity (Modified KymoAnalyzer)\nMitochondrial Density and Distribution Within Neurites\nNeurite Beading Analysis\nMitochondrial Morphology Annotation for Ground Truth Dataset Generation\nMitochondrial Membrane Potential Analysis"
   },
   {
     "objectID": "analysis/MAJIQ - Alternative Splicing Analysis.html",
